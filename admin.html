@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>ניהול קטלוג | Parrot Yhuda</title>
+<meta name="theme-color" content="#0A1A6F">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+
+<!-- login -->
+<section id="login" class="login" hidden>
+  <img src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
+  <h1>ניהול הקטלוג</h1>
+  <p>הכניסה רק למנהל. מדביקים את מפתח הגישה האישי, פעם אחת בכל מכשיר.</p>
+  <label class="fld">מפתח גישה<input id="tokenIn" type="password" autocomplete="off" dir="ltr" spellcheck="false"></label>
+  <p class="err" id="loginErr" hidden></p>
+  <button class="primary navy" id="loginBtn">כניסה</button>
+</section>
+
+<!-- product list -->
+<section id="app" hidden>
+  <header class="top">
+    <div class="top-row">
+      <img class="logo" src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
+      <div class="top-note">ניהול קטלוג<br><small><a href="./" target="_blank">לצפייה בקטלוג ↗</a> · <button class="link-btn tiny" id="logout">יציאה</button></small></div>
+    </div>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>
+      <input id="q" type="search" placeholder="חיפוש מוצר או מק״ט" autocomplete="off">
+    </label>
+    <div id="depts" class="depts"></div>
+    <nav id="cats" class="cats"></nav>
+  </header>
+  <main><div id="list" class="alist"></div></main>
+  <button class="fab" id="addBtn">+ מוצר חדש</button>
+</section>
+
+<!-- edit sheet -->
+<div id="edit" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="editTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="editClose" aria-label="סגירה">✕</button>
+    <h2 id="editTitle">עריכת מוצר</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body">
+    <div class="photo">
+      <img id="ePhoto" alt="">
+      <div class="photo-btns">
+        <label class="secondary sm">📷 צילום<input id="eCam" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="secondary sm">🖼️ מהגלריה<input id="eGal" type="file" accept="image/*" hidden></label>
+      </div>
+    </div>
+    <div class="cust">
+      <label>שם המוצר *<input id="eName"></label>
+      <div class="two">
+        <label>מחיר ליחידה לפני מע״מ<input id="ePrice" type="number" inputmode="decimal" step="0.01" min="0" placeholder="ריק = לפי הצעה"></label>
+        <label>מק״ט<input id="eSku" inputmode="numeric" placeholder="אוטומטי"></label>
+      </div>
+      <div class="two">
+        <label>מחלקה<input id="eDept" list="deptList"></label>
+        <label>קטגוריה *<input id="eCat" list="catList"></label>
+      </div>
+      <datalist id="deptList"></datalist><datalist id="catList"></datalist>
+      <label>יחידות באריזה (בכמה הכמות עולה בכל לחיצה)<input id="ePack" type="number" inputmode="numeric" min="1" value="1"></label>
+      <label class="check"><input id="eHidden" type="checkbox"> להסתיר מהלקוחות (למשל: אזל מהמלאי)</label>
+    </div>
+  </div>
+  <div class="sheet-foot">
+    <p class="err" id="editErr" hidden></p>
+    <button class="primary navy" id="saveBtn">שמירה</button>
+    <button class="link-btn wide danger" id="delBtn">מחיקת המוצר</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="admin.js" defer></script>
+</body>
+</html>

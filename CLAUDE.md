@@ -18,6 +18,14 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
   "יחידות באריזה" = how many units the +/− buttons add (ordering in whole packs). Image = file name in `img/products/` or a full URL.
 - `img/`: logo + icons, cut from `img/logo-original.jpg`.
 
+## Management screen (owner only): admin.html
+- https://eddiapple.github.io/parrot-yhuda/admin.html is not linked from the catalog and is noindex. Editing, adding (with a camera or gallery photo, resized to JPEG ≤700px),
+  hiding (column `מוסתר` = כן) and deleting products.
+- No server: each save writes `products.csv` (and the photo into `img/products/`) through the GitHub contents API with the owner's
+  **fine-grained personal access token** (only this repo, Contents: read and write), kept in that device's localStorage. The edit is always applied to the
+  freshest CSV (sha check plus one retry on 409), so two devices never overwrite each other. Every change is a commit, so it can always be undone from git history.
+- The catalog loads `products.csv?t=<minute>` so changes appear about 1–2 min after Pages rebuilds.
+
 ## How to talk with the owner
 - Reports in Hebrew, zero technical language, always say exactly what to click to see the change.
 - Repo: github.com/Eddiapple/parrot-yhuda (public: GitHub Pages is free only for public repos).

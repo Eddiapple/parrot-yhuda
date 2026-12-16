@@ -56,7 +56,7 @@ function parseCSV(text) {
 }
 
 async function loadProducts() {
-  const res = await fetch(CONFIG.productsFile, { cache: 'no-cache' });
+  const res = await fetch(CONFIG.productsFile + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' });
   const rows = parseCSV(await res.text());
   rows.shift(); // header
   products = rows.map((r) => {
@@ -68,8 +68,9 @@ async function loadProducts() {
       img: img ? (/^https?:|\//.test(img) ? img : CONFIG.imgDir + img) : '',
       price: parseFloat(String(r[4] || '').replace(/[^\d.]/g, '')) || 0,
       pack: Math.max(1, parseInt(r[5], 10) || 1),
+      hidden: /^(כן|yes|1|v|x)$/i.test(String(r[6] || '').trim()),
     };
-  }).filter((p) => p.sku && p.name);
+  }).filter((p) => p.sku && p.name && !p.hidden);
   bySku = new Map(products.map((p) => [p.sku, p]));
   for (const k of Object.keys(cart)) if (!bySku.has(k) || !(cart[k] > 0)) delete cart[k];
 }
