@@ -25,6 +25,14 @@ input,textarea{font:inherit}
 .chip{flex:none;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:500;white-space:nowrap}
 .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
 
+/* departments */
+.depts{display:flex;gap:6px;margin:0 14px 8px;padding:4px;background:var(--bg);border-radius:12px;max-width:1172px}
+@media(min-width:1200px){.depts{margin-inline:auto}}
+.dept{flex:1;height:38px;border-radius:9px;font-weight:700;font-size:15px;color:var(--mute)}
+.dept.on{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(16,40,80,.12)}
+.ask{font-size:14px;font-weight:700;color:var(--blue-d)}
+.ask-note{margin:4px 0 0;font-size:13px;color:var(--blue-d)}
+
 /* grid */
 main{max-width:1200px;margin:auto;padding:12px 10px calc(96px + var(--safe-b))}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

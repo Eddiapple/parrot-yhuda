@@ -20,11 +20,20 @@ let products = [];          // {sku, cat, name, img, price, pack}
 let bySku = new Map();
 let cart = load('py_cart', {});   // sku -> units
 let activeCat = 'הכל';
+let activeDept = '';
 let query = '';
 let readyFile = null;       // prepared File for sharing
 
 function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* category column: "מחלקה · קטגוריה" */
+function splitCat(v) {
+  const [a, b] = String(v || '').split('·').map((x) => x.trim());
+  return b ? { dept: a, cat: b } : { dept: '', cat: a || 'כללי' };
+}
+const showSku = (p) => !/^X/i.test(p.sku);
+const hasPrice = (p) => p.price > 0;
 
 /* ---------- CSV ---------- */
 function parseCSV(text) {
@@ -54,7 +63,7 @@ async function loadProducts() {
     const img = (r[3] || '').trim();
     return {
       sku: (r[0] || '').trim(),
-      cat: (r[1] || '').trim() || 'כללי',
+      ...splitCat(r[1]),
       name: (r[2] || '').trim(),
       img: img ? (/^https?:|\//.test(img) ? img : CONFIG.imgDir + img) : '',
       price: parseFloat(String(r[4] || '').replace(/[^\d.]/g, '')) || 0,
@@ -69,7 +78,12 @@ async function loadProducts() {
 const PH = 'img/icon-192.png';
 
 function renderCats() {
-  const cats = ['הכל', ...new Set(products.map((p) => p.cat))];
+  const depts = [...new Set(products.map((p) => p.dept))].filter(Boolean);
+  if (!depts.includes(activeDept)) activeDept = depts[0] || '';
+  $('#depts').hidden = depts.length < 2;
+  $('#depts').innerHTML = depts.map((d) =>
+    `<button class="dept${d === activeDept ? ' on' : ''}" data-dept="${esc(d)}">${esc(d)}</button>`).join('');
+  const cats = ['הכל', ...new Set(products.filter((p) => p.dept === activeDept).map((p) => p.cat))];
   $('#cats').innerHTML = cats.map((c) =>
     `<button class="chip${c === activeCat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
 }
@@ -90,17 +104,17 @@ function cardInner(p) {
       ${qty ? `<span class="badge">${qty}</span>` : ''}</div>
     <div class="info">
       <div class="name">${esc(p.name)}</div>
-      <div class="meta">מק״ט ${esc(p.sku)}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
-      <div class="price">${nis(p.price)} <small>ליח׳ + מע״מ</small></div>
+      <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : '&nbsp;'}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
+      <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : '<span class="ask">מחיר לפי הצעה</span>'}</div>
       ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     </div>`;
 }
 
 function renderGrid() {
   const q = query.trim().toLowerCase();
-  const list = products.filter((p) =>
-    (activeCat === 'הכל' || p.cat === activeCat) &&
-    (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)));
+  const list = products.filter((p) => q
+    ? (p.name.toLowerCase().includes(q) || (showSku(p) && p.sku.toLowerCase().includes(q)))
+    : (p.dept === activeDept && (activeCat === 'הכל' || p.cat === activeCat)));
   let html = ''; let lastCat = null;
   const showTitles = activeCat === 'הכל' && !q;
   for (const p of list) {
@@ -120,14 +134,14 @@ function refreshCard(sku) {
 
 /* ---------- cart ---------- */
 function totals() {
-  let sub = 0; let units = 0; let lines = 0;
+  let sub = 0; let units = 0; let lines = 0; let ask = 0;
   for (const [sku, qty] of Object.entries(cart)) {
     const p = bySku.get(sku); if (!p) continue;
-    sub += p.price * qty; units += qty; lines++;
+    sub += p.price * qty; units += qty; lines++; if (!hasPrice(p)) ask++;
   }
   sub = round2(sub);
   const vat = round2(sub * CONFIG.vat);
-  return { sub, vat, total: round2(sub + vat), units, lines };
+  return { sub, vat, total: round2(sub + vat), units, lines, ask };
 }
 
 function setQty(sku, qty, { bump = false } = {}) {
@@ -175,16 +189,17 @@ function renderSheet() {
     <div class="line">
       <img class="thumb" src="${esc(p.img || PH)}" alt="" loading="lazy">
       <div><div class="ln-name">${esc(p.name)}</div>
-        <div class="ln-sub">${nis(p.price)} ליח׳ · מק״ט ${esc(p.sku)}</div>
+        <div class="ln-sub">${hasPrice(p) ? nis(p.price) + ' ליח׳' : 'מחיר לפי הצעה'}${showSku(p) ? ' · מק״ט ' + esc(p.sku) : ''}</div>
         <button class="link-btn" style="padding:4px 0" data-act="remove" data-sku="${esc(p.sku)}">הסרה</button></div>
-      <div class="ln-right"><span class="ln-total">${nis(round2(p.price * qty))}</span>${stepHTML(p, qty)}</div>
+      <div class="ln-right"><span class="ln-total">${hasPrice(p) ? nis(round2(p.price * qty)) : '—'}</span>${stepHTML(p, qty)}</div>
     </div>`).join('') : '<p class="empty">העגלה ריקה</p>';
   const t = totals();
   $('#totals').innerHTML = items.length ? `
     <div><span>סה״כ יחידות</span><span>${t.units.toLocaleString('he-IL')}</span></div>
     <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
     <div><span>מע״מ ${Math.round(CONFIG.vat * 100)}%</span><span>${nis(t.vat)}</span></div>
-    <div class="grand"><span>סה״כ כולל מע״מ</span><span>${nis(t.total)}</span></div>` : '';
+    <div class="grand"><span>סה״כ כולל מע״מ</span><span>${nis(t.total)}</span></div>
+    ${t.ask ? `<p class="ask-note">${t.ask === 1 ? 'מוצר אחד' : t.ask + ' מוצרים'} במחיר לפי הצעה. המחיר יימסר בנפרד.</p>` : ''}` : '';
   $('#sendBtn').disabled = !items.length;
 }
 
@@ -266,7 +281,9 @@ async function buildExcel(c) {
   items.forEach(([p, qty], i) => {
     const row = ws.getRow(first + i);
     const rn = first + i;
-    row.values = [i + 1, '', p.sku, p.name, qty, p.price, { formula: `E${rn}*F${rn}`, result: round2(qty * p.price) }];
+    row.values = hasPrice(p)
+      ? [i + 1, '', showSku(p) ? p.sku : '', p.name, qty, p.price, { formula: `E${rn}*F${rn}`, result: round2(qty * p.price) }]
+      : [i + 1, '', showSku(p) ? p.sku : '', p.name, qty, 'לפי הצעה', 0];
     row.height = imgs[i] ? 62 : 22;
     row.eachCell({ includeEmpty: true }, (cell, col) => {
       cell.border = box;
@@ -304,7 +321,8 @@ async function buildExcel(c) {
 function orderText(c, id) {
   const t = totals();
   const lines = Object.entries(cart).map(([sku, qty]) => {
-    const p = bySku.get(sku); return p ? `• ${p.name} (מק"ט ${p.sku}) × ${qty} = ${nis(round2(p.price * qty))}` : '';
+    const p = bySku.get(sku); if (!p) return '';
+    return `• ${p.name}${showSku(p) ? ` (מק"ט ${p.sku})` : ''} × ${qty} = ${hasPrice(p) ? nis(round2(p.price * qty)) : 'מחיר לפי הצעה'}`;
   }).filter(Boolean);
   return [
     `*הזמנה חדשה - ${CONFIG.business}*`, `מספר הזמנה: ${id}`,
@@ -376,6 +394,10 @@ async function init() {
   $('#grid').addEventListener('change', onStepInput);
   $('#lines').addEventListener('click', onStepClick);
   $('#lines').addEventListener('change', onStepInput);
+  $('#depts').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dept]'); if (!b) return;
+    activeDept = b.dataset.dept; activeCat = 'הכל'; renderCats(); renderGrid(); window.scrollTo({ top: 0 });
+  });
   $('#cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
     activeCat = b.dataset.cat; renderCats(); renderGrid(); window.scrollTo({ top: 0 });
