@@ -25,6 +25,30 @@ input,textarea{font:inherit}
 .chip{flex:none;padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:500;white-space:nowrap}
 .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
 
+/* toolbar */
+.tools{display:flex;align-items:center;gap:8px;margin:0 2px 10px;flex-wrap:wrap}
+.tools .spacer{flex:1}
+.tool-btn{height:36px;padding:0 14px;border-radius:18px;background:#fff;border:1.5px solid var(--blue);color:var(--blue-d);font-weight:700;font-size:14px}
+.view-sw{display:flex;background:#fff;border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.view-sw button{width:40px;height:36px;display:flex;align-items:center;justify-content:center}
+.view-sw svg{width:18px;height:18px;fill:var(--mute)}
+.view-sw .on{background:#e8f4fc}.view-sw .on svg{fill:var(--blue-d)}
+/* compact list view: one line per product, for fast ordering */
+.grid.list{grid-template-columns:1fr;gap:6px}
+@media(min-width:900px){.grid.list{grid-template-columns:1fr 1fr}}
+.grid.list .card{flex-direction:row;align-items:center}
+.grid.list .pic{width:72px;flex:none;align-self:stretch;aspect-ratio:auto}
+.grid.list .badge{top:4px;right:4px;min-width:22px;height:22px;font-size:12px}
+.grid.list .info{display:grid;grid-template-columns:1fr auto;column-gap:10px;row-gap:1px;padding:8px 10px;align-items:center}
+.grid.list .name{grid-column:1;min-height:0;font-size:14px}
+.grid.list .meta{grid-column:1}
+.grid.list .price{grid-column:1;padding-top:0;font-size:15px}
+.grid.list .add,.grid.list .step{grid-column:2;grid-row:1/4;margin:0;width:112px}
+.grid.list .add{height:38px;font-size:14px}
+.grid.list .step{height:38px}.grid.list .step button{width:34px}
+.card.flash{animation:flash 1.6s 2}
+@keyframes flash{50%{box-shadow:0 0 0 4px var(--yellow)}}
+
 /* departments */
 .depts{display:flex;gap:6px;margin:0 14px 8px;padding:4px;background:var(--bg);border-radius:12px;max-width:1172px}
 @media(min-width:1200px){.depts{margin-inline:auto}}

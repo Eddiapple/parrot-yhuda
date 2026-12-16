@@ -126,6 +126,38 @@ function renderGrid() {
   $('#empty').hidden = list.length > 0;
 }
 
+/* ---------- repeat order ---------- */
+function updateReorder() {
+  const last = load('py_last_order', null);
+  const ok = last && Object.keys(last.cart || {}).some((s) => bySku.has(s));
+  $('#reorderBtn').hidden = !ok || Object.keys(cart).length > 0;
+  if (ok) $('#reorderBtn').textContent = `↻ הזמנה חוזרת (${last.date})`;
+}
+function onReorder() {
+  const last = load('py_last_order', null); if (!last) return;
+  let n = 0;
+  for (const [sku, q] of Object.entries(last.cart)) if (bySku.has(sku) && q > 0) { cart[sku] = q; n++; }
+  save('py_cart', cart); renderGrid(); updateBar(true);
+  toast(n ? `${n} מוצרים מההזמנה הקודמת נוספו. אפשר לשנות כמויות` : 'המוצרים מההזמנה הקודמת כבר לא בקטלוג');
+  if (n) { renderSheet(); openSheet('#sheet'); }
+}
+
+/* ---------- view: cards / compact list ---------- */
+function setView(v) {
+  $('#grid').classList.toggle('list', v === 'list');
+  $('#vList').classList.toggle('on', v === 'list'); $('#vGrid').classList.toggle('on', v !== 'list');
+  save('py_view', v);
+}
+
+/* ---------- product link: ?p=SKU ---------- */
+function openProductLink() {
+  const sku = new URLSearchParams(location.search).get('p');
+  const p = sku && bySku.get(sku); if (!p) return;
+  activeDept = p.dept; activeCat = p.cat; renderCats(); renderGrid();
+  const el = document.querySelector(`[data-card="${CSS.escape(sku)}"]`);
+  if (el) { setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }, 50); }
+}
+
 function refreshCard(sku) {
   const el = document.querySelector(`[data-card="${CSS.escape(sku)}"]`);
   if (!el) return;
@@ -159,6 +191,7 @@ function updateBar(bump) {
   const t = totals();
   const bar = $('#cartBar');
   bar.hidden = t.lines === 0;
+  updateReorder();
   $('#cbCount').textContent = t.lines;
   $('#cbTotal').textContent = nis(t.sub);
   if (bump) { bar.classList.remove('pop'); void bar.offsetWidth; bar.classList.add('pop'); }
@@ -357,6 +390,7 @@ async function onSend() {
   try {
     const { file, id } = await buildExcel(c);
     readyFile = file; lastOrder = { c, id };
+    save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
     const t = totals();
     $('#readyFile').textContent = file.name;
     $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ`;
@@ -422,9 +456,22 @@ async function init() {
     renderGrid(); updateBar(); toast('תודה! ההזמנה התקבלה אצלנו בווטסאפ');
   });
   window.addEventListener('popstate', closeSheets);
+  $('#reorderBtn').addEventListener('click', onReorder);
+  $('#vGrid').addEventListener('click', () => setView('grid'));
+  $('#vList').addEventListener('click', () => setView('list'));
+  setView(load('py_view', 'grid'));
+
+  // install as an app (Android / desktop Chrome show the button; iPhone uses Share → Add to Home Screen)
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('#installBtn').hidden = false; });
+  $('#installBtn').addEventListener('click', async () => {
+    if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('#installBtn').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   try { await loadProducts(); }
   catch { $('#empty').textContent = 'לא ניתן לטעון את הקטלוג. נסו לרענן.'; $('#empty').hidden = false; return; }
-  renderCats(); renderGrid(); updateBar();
+  renderCats(); renderGrid(); updateBar(); openProductLink();
 }
 init();

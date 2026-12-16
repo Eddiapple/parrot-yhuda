@@ -99,7 +99,7 @@ function openEdit(sku) {
   $('#eName').value = r[2]; $('#ePrice').value = r[4]; $('#eSku').value = /^X/i.test(r[0]) ? '' : r[0];
   $('#eDept').value = d; $('#eCat').value = c; $('#ePack').value = r[5] || 1; $('#eHidden').checked = isHidden(r);
   $('#ePhoto').src = sku ? imgSrc(r) : 'img/icon-192.png';
-  $('#delBtn').hidden = !sku; $('#editErr').hidden = true;
+  $('#delBtn').hidden = !sku; $('#shareProdBtn').hidden = !sku; $('#editErr').hidden = true;
   fillCats();
   $('#edit').hidden = false; document.body.classList.add('no-scroll');
 }
@@ -175,6 +175,58 @@ async function onSave() {
   } finally { btn.disabled = false; btn.textContent = 'שמירה'; }
 }
 
+/* ---------- send a product link to a customer ---------- */
+function productUrl(sku) { return location.origin + location.pathname.replace(/admin\.html$/, '') + '?p=' + encodeURIComponent(sku); }
+async function onShareProduct() {
+  const r = rows.find((x) => x[0] === editing); if (!r) return;
+  const url = productUrl(r[0]);
+  const text = `${r[2]}${r[4] ? ' · ' + nis(r[4]) + ' ליח׳ + מע״מ' : ''}\nלהזמנה מהקטלוג:`;
+  if (navigator.share) { try { await navigator.share({ title: r[2], text, url }); } catch {} return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
+}
+
+/* ---------- bulk price update ---------- */
+function bulkScopes() {
+  const s = [];
+  if (activeCat !== 'הכל') s.push({ id: 'cat', label: `הקטגוריה "${activeCat}"`, test: (r) => r[1] === (activeDept ? `${activeDept} · ${activeCat}` : activeCat) });
+  if (activeDept) s.push({ id: 'dept', label: `כל המחלקה "${activeDept}"`, test: (r) => split(r[1])[0] === activeDept });
+  s.push({ id: 'all', label: 'כל הקטלוג', test: () => true });
+  return s;
+}
+function newPrice(p, pct, step) { const v = Math.round((p * (1 + pct / 100)) / step) * step; return String(Math.round(Math.max(0, v) * 100) / 100); }
+function bulkPreview() {
+  const sc = bulkScopes().find((x) => x.id === (document.querySelector('[name=bscope]:checked') || {}).value);
+  const pct = parseFloat($('#bPct').value); const step = parseFloat($('#bRound').value);
+  const list = sc ? rows.filter((r) => r[4] && sc.test(r)) : [];
+  if (!sc || isNaN(pct) || !pct) { $('#bPreview').innerHTML = `${list.length} מוצרים עם מחיר בבחירה הזו.`; return; }
+  $('#bPreview').innerHTML = `<b>${list.length}</b> מוצרים יעודכנו (${pct > 0 ? '+' : ''}${pct}%). לדוגמה:<br>` +
+    list.slice(0, 3).map((r) => `${esc(r[2])}: ${nis(r[4])} ← <b>${nis(newPrice(+r[4], pct, step))}</b>`).join('<br>');
+}
+function openBulk() {
+  const sc = bulkScopes();
+  $('#bScope').innerHTML = sc.map((x, i) => `<label><input type="radio" name="bscope" value="${x.id}"${i ? '' : ' checked'}> ${esc(x.label)}</label>`).join('');
+  $('#bPct').value = ''; $('#bulkErr').hidden = true; bulkPreview();
+  $('#bulk').hidden = false; document.body.classList.add('no-scroll');
+}
+function closeBulk() { $('#bulk').hidden = true; document.body.classList.remove('no-scroll'); }
+async function onBulkSave() {
+  const sc = bulkScopes().find((x) => x.id === (document.querySelector('[name=bscope]:checked') || {}).value);
+  const pct = parseFloat($('#bPct').value); const step = parseFloat($('#bRound').value);
+  const err = $('#bulkErr'); err.hidden = true;
+  if (!sc || isNaN(pct) || !pct) { err.textContent = 'נא לכתוב אחוז שינוי'; err.hidden = false; return; }
+  if (pct <= -100 || pct > 200) { err.textContent = 'אחוז לא סביר'; err.hidden = false; return; }
+  const btn = $('#bulkSave'); btn.disabled = true; btn.textContent = 'מעדכן...';
+  try {
+    let n = 0;
+    await save((rs) => {
+      n = 0; for (const r of rs) if (r[4] && sc.test(r)) { r[4] = newPrice(+r[4], pct, step); n++; }
+      return { rows: rs, message: `עדכון מחירים ${pct > 0 ? '+' : ''}${pct}%: ${sc.label} (${n} מוצרים)` };
+    });
+    closeBulk(); render(); toast(`${n} מחירים עודכנו ✓ יופיעו בקטלוג תוך כ־2 דקות`);
+  } catch (e) { console.error(e); err.textContent = 'העדכון נכשל. נסו שוב.'; err.hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'עדכון המחירים'; }
+}
+
 let delArmed = 0;
 async function onDelete() {
   if (!editing) return;
@@ -221,5 +273,11 @@ $('#eCam').addEventListener('change', onPhoto);
 $('#eGal').addEventListener('change', onPhoto);
 $('#saveBtn').addEventListener('click', onSave);
 $('#delBtn').addEventListener('click', onDelete);
+$('#shareProdBtn').addEventListener('click', onShareProduct);
+$('#bulkBtn').addEventListener('click', openBulk);
+$('#bulkClose').addEventListener('click', closeBulk);
+$('#bulkSave').addEventListener('click', onBulkSave);
+['#bScope', '#bPct', '#bRound'].forEach((s) => $(s).addEventListener('input', bulkPreview));
+$('#bScope').addEventListener('change', bulkPreview);
 
 if (token) start(); else $('#login').hidden = false;

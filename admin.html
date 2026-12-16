@@ -42,6 +42,7 @@
   </header>
   <main><div id="list" class="alist"></div></main>
   <button class="fab" id="addBtn">+ מוצר חדש</button>
+  <button class="fab fab2" id="bulkBtn">％ עדכון מחירים</button>
 </section>
 
 <!-- edit sheet -->
@@ -77,7 +78,30 @@
   <div class="sheet-foot">
     <p class="err" id="editErr" hidden></p>
     <button class="primary navy" id="saveBtn">שמירה</button>
+    <button class="secondary" id="shareProdBtn">📤 שליחת המוצר ללקוח בווטסאפ</button>
     <button class="link-btn wide danger" id="delBtn">מחיקת המוצר</button>
+  </div>
+</div>
+
+<!-- bulk price update -->
+<div id="bulk" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="bulkTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="bulkClose" aria-label="סגירה">✕</button>
+    <h2 id="bulkTitle">עדכון מחירים באחוזים</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body cust">
+    <h3>על אילו מוצרים?</h3>
+    <div id="bScope" class="scope"></div>
+    <label>שינוי באחוזים (לדוגמה 5 להעלאה, ‎-10 להורדה)<input id="bPct" type="number" inputmode="decimal" step="0.5" dir="ltr" placeholder="5"></label>
+    <label>עיגול המחיר החדש
+      <select id="bRound"><option value="0.01">לאגורה (בלי עיגול)</option><option value="0.1">ל־10 אגורות</option><option value="0.5">לחצי שקל</option><option value="1">לשקל שלם</option></select>
+    </label>
+    <div id="bPreview" class="preview"></div>
+  </div>
+  <div class="sheet-foot">
+    <p class="err" id="bulkErr" hidden></p>
+    <button class="primary navy" id="bulkSave">עדכון המחירים</button>
   </div>
 </div>
 

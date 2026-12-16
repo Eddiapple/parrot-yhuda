@@ -26,6 +26,13 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
   freshest CSV (sha check plus one retry on 409), so two devices never overwrite each other. Every change is a commit, so it can always be undone from git history.
 - The catalog loads `products.csv?t=<minute>` so changes appear about 1–2 min after Pages rebuilds.
 
+## Simplifiers (2026-12-16)
+- Repeat order: the last sent order is kept on the customer's phone (`py_last_order`) → "↻ הזמנה חוזרת" when the cart is empty.
+- Compact list view (toggle, remembered) for fast ordering. Product link `?p=SKU` opens the right tab and highlights the product;
+  the admin's "שליחת המוצר ללקוח" shares it.
+- Installable app + offline: `sw.js` (network-first for html/js/css/csv, cache-first for images/fonts). **Bump `CACHE` in sw.js** if caching rules change.
+- Admin bulk price update by % (category / department / all) with rounding and a preview, in one commit.
+
 ## How to talk with the owner
 - Reports in Hebrew, zero technical language, always say exactly what to click to see the change.
 - Repo: github.com/Eddiapple/parrot-yhuda (public: GitHub Pages is free only for public repos).

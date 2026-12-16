@@ -25,3 +25,12 @@
 .cust label.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px}
 .cust label.check input{width:22px;height:22px;margin:0}
 .danger{color:#c62828!important}
+.fab2{inset-inline-start:auto;inset-inline-end:14px;background:#fff;color:var(--navy);border:2px solid var(--navy)}
+#shareProdBtn{margin:0 0 4px;border-color:var(--wa);color:var(--wa)}
+.scope{display:grid;gap:8px;margin-bottom:14px}
+.scope label{display:flex;align-items:center;gap:10px;margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:15px}
+.scope input{width:20px;height:20px;margin:0;padding:0;flex:none}
+.cust select{display:block;width:100%;margin-top:4px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);font-size:16px;background:#fff}
+.preview{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.7}
+.preview b{color:var(--navy)}
+@media(max-width:420px){.fab{padding:0 16px;font-size:15px}}

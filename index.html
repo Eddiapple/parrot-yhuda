@@ -39,6 +39,15 @@
 </header>
 
 <main>
+  <div class="tools">
+    <button class="tool-btn" id="reorderBtn" hidden>↻ הזמנה חוזרת</button>
+    <button class="tool-btn" id="installBtn" hidden>📲 התקנה כאפליקציה</button>
+    <span class="spacer"></span>
+    <div class="view-sw" role="group" aria-label="תצוגה">
+      <button id="vGrid" class="on" aria-label="תצוגת כרטיסים"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg></button>
+      <button id="vList" aria-label="תצוגת רשימה"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zm0 6h18v4H3zm0 6h18v4H3z"/></svg></button>
+    </div>
+  </div>
   <div id="grid" class="grid" aria-live="polite"></div>
   <p id="empty" class="empty" hidden>לא נמצאו מוצרים</p>
 </main>
