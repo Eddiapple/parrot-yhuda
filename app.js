@@ -111,10 +111,19 @@ function cardInner(p) {
     </div>`;
 }
 
+/* search ignores quotes/dashes and Hebrew final letters; every word must match */
+const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const norm = (s) => String(s).toLowerCase().replace(/["'״׳`\-]/g, '').replace(/[ךםןףץ]/g, (c) => FINALS[c]);
+function matches(p, words) {
+  const hay = norm(p.name + ' ' + p.cat + (showSku(p) ? ' ' + p.sku : ''));
+  return words.every((w) => hay.includes(w));
+}
+
 function renderGrid() {
-  const q = query.trim().toLowerCase();
-  const list = products.filter((p) => q
-    ? (p.name.toLowerCase().includes(q) || (showSku(p) && p.sku.toLowerCase().includes(q)))
+  const q = query.trim();
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const list = products.filter((p) => words.length
+    ? matches(p, words)
     : (p.dept === activeDept && (activeCat === 'הכל' || p.cat === activeCat)));
   let html = ''; let lastCat = null;
   const showTitles = activeCat === 'הכל' && !q;
@@ -124,6 +133,9 @@ function renderGrid() {
   }
   $('#grid').innerHTML = html;
   $('#empty').hidden = list.length > 0;
+  if (!list.length) $('#empty').innerHTML = q
+    ? `לא מצאנו "${esc(q)}"<br><a class="ask-wa" href="${waLink('שלום, אני מחפש/ת: ' + q)}" target="_blank" rel="noopener">לשאול אותנו בווטסאפ</a>`
+    : 'לא נמצאו מוצרים';
 }
 
 /* ---------- repeat order ---------- */
@@ -158,6 +170,20 @@ function openProductLink() {
   if (el) { setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); }, 50); }
 }
 
+/* ---------- big photo ---------- */
+let zoomSku = null;
+function renderZoom() {
+  const p = bySku.get(zoomSku); if (!p) return;
+  const qty = cart[p.sku] || 0;
+  $('#zoomImg').src = p.img || PH;
+  $('#zoomImg').alt = p.name;
+  $('#zoomInfo').innerHTML = `<div class="name">${esc(p.name)}</div>
+    <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : ''}${p.pack > 1 ? `${showSku(p) ? ' · ' : ''}${p.pack} יח׳ באריזה` : ''}</div>
+    <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : '<span class="ask">מחיר לפי הצעה</span>'}</div>
+    ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}`;
+}
+function openZoom(sku) { zoomSku = sku; renderZoom(); openSheet('#zoom'); }
+
 function refreshCard(sku) {
   const el = document.querySelector(`[data-card="${CSS.escape(sku)}"]`);
   if (!el) return;
@@ -185,6 +211,7 @@ function setQty(sku, qty, { bump = false } = {}) {
   refreshCard(sku);
   updateBar(bump);
   if (!$('#sheet').hidden) renderSheet();
+  if (!$('#zoom').hidden && sku === zoomSku) renderZoom();
 }
 
 function updateBar(bump) {
@@ -242,7 +269,7 @@ function openSheet(id) {
   if (!history.state?.sheet) history.pushState({ sheet: id }, '');
 }
 function closeSheets() {
-  $('#sheet').hidden = true; $('#ready').hidden = true; document.body.classList.remove('no-scroll');
+  $('#sheet').hidden = true; $('#ready').hidden = true; $('#zoom').hidden = true; document.body.classList.remove('no-scroll');
 }
 
 /* ---------- Excel ---------- */
@@ -425,7 +452,15 @@ async function init() {
   const saved = load('py_customer', {});
   for (const [id, k] of Object.entries(FIELDS)) if (saved[k]) $('#' + id).value = saved[k];
 
-  $('#grid').addEventListener('click', onStepClick);
+  $('#grid').addEventListener('click', (e) => {
+    const pic = e.target.closest('.pic');
+    if (pic) { openZoom(pic.closest('[data-card]').dataset.card); return; }
+    onStepClick(e);
+  });
+  $('#zoomInfo').addEventListener('click', onStepClick);
+  $('#zoomInfo').addEventListener('change', onStepInput);
+  $('#zoom').addEventListener('click', (e) => { if (e.target.id === 'zoom' || e.target.id === 'zoomImg') history.back(); });
+  $('#zoomClose').addEventListener('click', () => history.back());
   $('#grid').addEventListener('change', onStepInput);
   $('#lines').addEventListener('click', onStepClick);
   $('#lines').addEventListener('change', onStepInput);
