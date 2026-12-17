@@ -156,3 +156,7 @@ main{max-width:1200px;margin:auto;padding:12px 10px calc(96px + var(--safe-b))}
 
 .ok-icon{width:76px;height:76px;border-radius:50%;background:var(--wa);color:#fff;font-size:40px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .ready-big{font-size:19px;line-height:1.5;margin:14px 0 4px;color:var(--ink)}
+
+.tool-btn.wa{border-color:var(--wa);color:var(--wa);text-decoration:none;display:inline-flex;align-items:center}
+a.ask{text-decoration:none}a.ask u{text-underline-offset:3px}
+.ask-prod{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;border:1.5px solid var(--wa);color:var(--wa);font-weight:700;text-decoration:none}

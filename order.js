@@ -50,15 +50,18 @@ async function start() {
       ${c.addr ? `<p>📍 ${esc(c.addr)}</p>` : ''}
       ${c.notes ? `<p class="onote">📝 ${esc(c.notes)}</p>` : ''}
     </section>
+    <div class="oprog" id="oProg"></div>
     <section class="olines">
       ${o.items.map((p, i) => `
-        <div class="oline">
+        <div class="oline" data-i="${i}">
           <span class="on">${i + 1}</span>
           <img src="${esc(p.img || 'img/icon-192.png')}" alt="" loading="lazy">
           <div><div class="oname">${esc(p.name)}</div><div class="osub">${p.showSku ? 'מק״ט ' + esc(p.sku) + ' · ' : ''}${p.price > 0 ? nis(p.price) + ' ליח׳' : 'מחיר לפי הצעה'}</div></div>
           <div class="oq"><b>× ${p.qty}</b><span>${p.price > 0 ? nis(Math.round(p.qty * p.price * 100) / 100) : '—'}</span></div>
+          <button class="omiss" data-miss="${i}">חסר</button>
         </div>`).join('')}
     </section>
+    <p class="ohint">במחסן: לוחצים על מוצר כשהוא נאסף ✓ · "חסר" אם אין במלאי</p>
     <section class="totals ototals">
       <div><span>מוצרים / יחידות</span><span>${t.lines} / ${t.units}</span></div>
       <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
@@ -68,10 +71,33 @@ async function start() {
     </section>`;
   $('#oCall').href = 'tel:' + c.phone;
   $('#oActions').hidden = false;
-  $('#oConfirm').onclick = () => {
-    const msg = `שלום${c.name ? ' ' + c.name : ''}, קיבלנו את ההזמנה מס׳ ${o.id} (${t.lines} מוצרים, ${nis(t.total)} כולל מע״מ). נעדכן כשהיא יוצאת אליכם. תודה! ${BUSINESS}`;
-    window.open(`https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(msg)}`, '_blank');
+  // picking checklist, remembered on this device per order
+  const KEY = 'py_pick_' + o.id;
+  const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || { done: [], miss: [] }; } catch { return { done: [], miss: [] }; } })();
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const paint = () => {
+    document.querySelectorAll('.oline').forEach((el) => {
+      const i = +el.dataset.i; el.classList.toggle('done', st.done.includes(i)); el.classList.toggle('miss', st.miss.includes(i));
+    });
+    const n = o.items.length; const d = st.done.length; const m = st.miss.length;
+    $('#oProg').innerHTML = d || m ? `נאספו <b>${d}</b> מתוך ${n}${m ? ` · <span class="danger">חסרים ${m}</span>` : ''}${d + m === n ? ' · <b>מוכן ✓</b>' : ''}` : '';
   };
+  const toggle = (arr, i) => { const k = st[arr].indexOf(i); if (k >= 0) st[arr].splice(k, 1); else st[arr].push(i); };
+  $('.olines').addEventListener('click', (e) => {
+    const mb = e.target.closest('[data-miss]');
+    if (mb) { const i = +mb.dataset.miss; toggle('miss', i); st.done = st.done.filter((x) => x !== i); }
+    else { const el = e.target.closest('.oline'); if (!el) return; const i = +el.dataset.i; toggle('done', i); st.miss = st.miss.filter((x) => x !== i); }
+    persist(); paint();
+  });
+  paint();
+  const wa = (msg) => window.open(`https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(msg)}`, '_blank');
+  const hi = `שלום${c.name ? ' ' + c.name : ''}`;
+  $('#oConfirm').onclick = () => {
+    const missing = st.miss.map((i) => '• ' + o.items[i].name);
+    wa(`${hi}, קיבלנו את ההזמנה מס׳ ${o.id} (${t.lines} מוצרים). תודה!` +
+      (missing.length ? `\n\nחסר כרגע במלאי:\n${missing.join('\n')}\nשאר ההזמנה בטיפול.` : '\nנעדכן כשהיא יוצאת אליכם.') + `\n${BUSINESS}`);
+  };
+  $('#oShipped').onclick = () => wa(`${hi}, ההזמנה מס׳ ${o.id} יצאה אליכם 🚚\nתודה ויום טוב! ${BUSINESS}`);
   $('#oExcel').onclick = async () => {
     const btn = $('#oExcel'); btn.disabled = true; btn.textContent = 'מכין...';
     try {

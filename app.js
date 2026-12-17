@@ -110,7 +110,7 @@ function cardInner(p) {
     <div class="info">
       <div class="name">${esc(p.name)}</div>
       <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : '&nbsp;'}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
-      <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : '<span class="ask">מחיר לפי הצעה</span>'}</div>
+      <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
       ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     </div>`;
 }
@@ -177,6 +177,12 @@ function openProductLink() {
 
 /* ---------- big photo ---------- */
 let zoomSku = null;
+// one-tap questions to Yehuda on WhatsApp, with the product already written
+const prodRef = (p) => `${p.name}${showSku(p) ? ` (מק"ט ${p.sku})` : ''}`;
+const askPriceLink = (p) => waLink(`שלום, אשמח לקבל מחיר עבור: ${prodRef(p)}`);
+const askAboutLink = (p) => waLink(`שלום, יש לי שאלה על: ${prodRef(p)}\n`);
+const askPriceHTML = (p) => `<a class="ask" href="${esc(askPriceLink(p))}" target="_blank" rel="noopener">מחיר לפי הצעה · <u>לבקש מחיר</u></a>`;
+
 function renderZoom() {
   const p = bySku.get(zoomSku); if (!p) return;
   const qty = cart[p.sku] || 0;
@@ -184,8 +190,9 @@ function renderZoom() {
   $('#zoomImg').alt = p.name;
   $('#zoomInfo').innerHTML = `<div class="name">${esc(p.name)}</div>
     <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : ''}${p.pack > 1 ? `${showSku(p) ? ' · ' : ''}${p.pack} יח׳ באריזה` : ''}</div>
-    <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : '<span class="ask">מחיר לפי הצעה</span>'}</div>
-    ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}`;
+    <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
+    ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
+    <a class="ask-prod" href="${esc(askAboutLink(p))}" target="_blank" rel="noopener">💬 שאלה על המוצר בווטסאפ</a>`;
 }
 function openZoom(sku) { zoomSku = sku; renderZoom(); openSheet('#zoom'); }
 
@@ -396,6 +403,7 @@ async function init() {
   });
   window.addEventListener('popstate', closeSheets);
   $('#reorderBtn').addEventListener('click', onReorder);
+  $('#askBtn').href = waLink('שלום, יש לי שאלה:\n');
   $('#vGrid').addEventListener('click', () => setView('grid'));
   $('#vList').addEventListener('click', () => setView('list'));
   setView(load('py_view', 'grid'));

@@ -39,6 +39,8 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
   to Yehuda's chat with the order text + a link `order.html#o=<base64url JSON>` (the order travels in the link, no server).
   The customer only presses send. "לשלוח גם כקובץ אקסל" still shares the xlsx (prepared in the background).
 - order.html (Yehuda): order with photos/totals, ⬇ Excel, ✓ one-tap WhatsApp confirmation to the customer, call, print.
+- order.html also: tap a line = picked ✓, "חסר" = out of stock (saved per order on that device); "✓ קיבלנו" lists missing items, "🚚 יצאה" = shipped message.
+- Catalog: "💬 לשאול אותנו" (toolbar), "💬 שאלה על המוצר" (photo window), "לבקש מחיר" on price-on-request items; all open Yehuda's chat pre-filled.
 - excel.js = shared Excel builder + encodeOrder/decodeOrder (used by app.js and order.js). onSend must stay synchronous.
 
 ## Selling tools (2026-12-17)
