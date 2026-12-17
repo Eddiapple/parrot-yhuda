@@ -43,6 +43,8 @@
   <div class="atools">
     <button class="tbtn main" id="addBtn">+ מוצר חדש</button>
     <button class="tbtn wa" id="shareBtn">📤 שליחת הקטלוג ללקוחות</button>
+    <a class="tbtn" id="ordersBtn" href="order.html" target="_blank">📦 ההזמנות שלי</a>
+    <button class="tbtn" id="noticeBtn">📢 הודעה ללקוחות</button>
     <button class="tbtn" id="bulkBtn">％ עדכון מחירים</button>
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
@@ -157,6 +159,25 @@
   </div>
 </div>
 
+<!-- notice shown at the top of the catalog -->
+<div id="ntc" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ntcTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="ntcClose" aria-label="סגירה">✕</button>
+    <h2 id="ntcTitle">הודעה ללקוחות</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body cust">
+    <p class="share-note">שורה אחת שכל הלקוחות יראו בראש הקטלוג. למשל: "סגור בחג, הזמנות יישלחו ביום ראשון" או "משלוחים לצפון בימי שלישי".</p>
+    <label>ההודעה<textarea id="ntcTxt" rows="3" maxlength="160" placeholder="כותבים כאן..."></textarea></label>
+    <p class="ntc-prev" id="ntcPrev" hidden></p>
+  </div>
+  <div class="sheet-foot">
+    <p class="err" id="ntcErr" hidden></p>
+    <button class="primary navy" id="ntcSave">פרסום ההודעה</button>
+    <button class="link-btn wide danger" id="ntcDel">הסרת ההודעה</button>
+  </div>
+</div>
+
 <!-- help -->
 <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="sheet-head">
@@ -179,6 +200,10 @@
     <p>בעריכת מוצר בוחרים <b>תגית: מבצע / חדש</b>. ללקוחות מופיעה מדבקה על המוצר וכפתור "⭐ מבצעים וחדשים" בראש הקטלוג. אחר כך <b>📤 שליחת הקטלוג</b> ← <b>הודעת מבצעים</b>, וההודעה עם המוצרים והמחירים מוכנה לווטסאפ.</p>
     <h3>לשלוח קטלוג לחנות דייג / חנות חיות</h3>
     <p><b>📤 שליחת הקטלוג</b> ← "רק דייג" או "רק בעלי חיים". הקטלוג ייפתח ללקוח ישר במחלקה שלו.</p>
+    <h3>הודעה לכל הלקוחות</h3>
+    <p><b>📢 הודעה ללקוחות</b> ← כותבים שורה (חג, ימי משלוח, מבצע) ← <b>פרסום</b>. היא מופיעה בראש הקטלוג עד שמסירים אותה.</p>
+    <h3>ההזמנות שלי</h3>
+    <p>כל הזמנה שפותחים מהקישור בווטסאפ נשמרת ב-<b>📦 ההזמנות שלי</b> עם מצב: חדשה / אושרה / יצאה. רואים מה עוד פתוח.</p>
     <h3>להעלות את כל המחירים</h3>
     <p><b>％ עדכון מחירים</b> ← בוחרים קטגוריה / מחלקה / הכל ← אחוז ← <b>עדכון</b>.</p>
     <h3>לעבוד באקסל</h3>

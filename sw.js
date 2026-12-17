@@ -1,7 +1,7 @@
 /* Offline + fast repeat visits.
    Pages, code and the product list: network first (always fresh), cached copy when offline.
    Pictures, fonts and the Excel library: from the cache first (their names change when they change). */
-const CACHE = 'py-v13';
+const CACHE = 'py-v14';
 const CORE = ['./', 'index.html', 'style.css', 'excel.js', 'app.js', 'products.csv', 'img/logo.png', 'img/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -20,8 +20,8 @@ self.addEventListener('fetch', (e) => {
   if (!same && !fonts) return;                       // GitHub API, WhatsApp, etc.: never touched
   if (same && /\/admin(\.html|\.js|\.css)?$/.test(url.pathname)) return;   // management: always live
 
-  const fresh = same && (req.mode === 'navigate' || /\.(html|js|css|csv|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/'));
-  const key = same && url.pathname.endsWith('.csv') ? new Request(url.origin + url.pathname) : req;   // ignore ?t=
+  const fresh = same && (req.mode === 'navigate' || /\.(html|js|css|csv|txt|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/'));
+  const key = same && /\.(csv|txt)$/.test(url.pathname) ? new Request(url.origin + url.pathname) : req;   // ignore ?t=
 
   if (fresh) {
     e.respondWith(fetch(req).then((res) => {

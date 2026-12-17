@@ -35,3 +35,12 @@ body.order main{max-width:720px;padding-bottom:calc(150px + var(--safe-b))}
 .oprog{margin:10px 2px 0;font-size:15px;min-height:20px}
 .ohint{color:var(--mute);font-size:13px;text-align:center;margin:8px 0 0}
 .danger{color:#c62828}
+
+.olink{font-size:13px;font-weight:700;color:var(--blue-d);text-decoration:none;white-space:nowrap}
+.olh{font-size:17px;color:var(--navy);margin:16px 4px 8px}
+.ollist{display:grid;gap:8px}
+.olrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:12px 14px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px rgba(16,40,80,.06)}
+.olrow b{display:block;font-size:16px}.olrow small{color:var(--mute);font-size:12.5px}
+.olst{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.sbadge{font-size:12px;font-weight:800;padding:3px 9px;border-radius:8px;white-space:nowrap}
+.s-new{background:#e3f2fd;color:var(--blue-d)}.s-ok{background:#e8f8ee;color:#1b7a3d}.s-sent{background:#eceff3;color:#556}.s-miss{background:#fdecec;color:#c62828}

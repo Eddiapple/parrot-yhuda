@@ -24,10 +24,34 @@ function parseCSV(text) {
 const intlPhone = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '972' + d.slice(1); return d; };
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3000); }
 
+/* ---------- "my orders": every order Yehuda opens is kept on this device with its status ---------- */
+const OKEY = 'py_orders';
+const loadOrders = () => { try { return JSON.parse(localStorage.getItem(OKEY)) || []; } catch { return []; } };
+function upsertOrder(rec) {
+  const list = loadOrders(); const i = list.findIndex((x) => x.key === rec.key);
+  if (i >= 0) list[i] = { ...list[i], ...rec }; else list.unshift(rec);
+  try { localStorage.setItem(OKEY, JSON.stringify(list.slice(0, 200))); } catch {}
+}
+const STATUS = { new: ['חדשה', 's-new'], ok: ['אושרה ללקוח', 's-ok'], sent: ['יצאה 🚚', 's-sent'] };
+function showList() {
+  document.title = 'ההזמנות שלי | Parrot Yhuda';
+  $('#oTitle').innerHTML = 'ההזמנות שלי';
+  const list = loadOrders();
+  if (!list.length) { $('#oMain').innerHTML = '<p class="empty">עוד אין הזמנות.<br>כל הזמנה שנפתחת מהקישור בווטסאפ תישמר כאן.</p>'; return; }
+  const open = list.filter((x) => x.status !== 'sent'); const done = list.filter((x) => x.status === 'sent');
+  const row = (x) => `<a class="olrow" href="${esc(x.link)}">
+      <div><b>${esc(x.biz)}</b><small>${esc(new Date(x.date).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }))} · ${x.lines} מוצרים · ${nis(x.total)}</small></div>
+      <div class="olst"><span class="sbadge ${STATUS[x.status || 'new'][1]}">${STATUS[x.status || 'new'][0]}</span>${x.miss ? `<span class="sbadge s-miss">חסרים ${x.miss}</span>` : ''}${x.picked && x.status !== 'sent' ? `<small>נאספו ${x.picked}/${x.lines}</small>` : ''}</div>
+    </a>`;
+  $('#oMain').innerHTML = `<h2 class="olh">בטיפול (${open.length})</h2><div class="ollist">${open.map(row).join('') || '<p class="empty">אין הזמנות פתוחות 👍</p>'}</div>` +
+    (done.length ? `<h2 class="olh">יצאו (${done.length})</h2><div class="ollist">${done.slice(0, 50).map(row).join('')}</div>` : '');
+}
+
 let order = null;
 async function start() {
   const code = (location.hash.match(/o=([^&]+)/) || [])[1];
-  try { if (!code) throw 0; order = decodeOrder(code); }
+  if (!code) { showList(); return; }
+  try { order = decodeOrder(code); }
   catch { $('#oMsg').textContent = 'הקישור להזמנה לא תקין או לא שלם.'; return; }
   const bySku = new Map();
   try {
@@ -71,8 +95,13 @@ async function start() {
     </section>`;
   $('#oCall').href = 'tel:' + c.phone;
   $('#oActions').hidden = false;
+  const KEYO = code.slice(0, 400);
+  const rec = { key: KEYO, id: o.id, phone: c.phone, biz: c.biz, date: o.date, lines: t.lines, total: t.total, link: location.href };
+  if (!loadOrders().some((x) => x.key === KEYO)) rec.status = 'new';
+  upsertOrder(rec);
+  $('#oList').hidden = false;
   // picking checklist, remembered on this device per order
-  const KEY = 'py_pick_' + o.id;
+  const KEY = 'py_pick_' + o.id + '_' + intlPhone(c.phone);
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || { done: [], miss: [] }; } catch { return { done: [], miss: [] }; } })();
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const paint = () => {
@@ -80,6 +109,7 @@ async function start() {
       const i = +el.dataset.i; el.classList.toggle('done', st.done.includes(i)); el.classList.toggle('miss', st.miss.includes(i));
     });
     const n = o.items.length; const d = st.done.length; const m = st.miss.length;
+    upsertOrder({ key: KEYO, picked: d, miss: m });
     $('#oProg').innerHTML = d || m ? `נאספו <b>${d}</b> מתוך ${n}${m ? ` · <span class="danger">חסרים ${m}</span>` : ''}${d + m === n ? ' · <b>מוכן ✓</b>' : ''}` : '';
   };
   const toggle = (arr, i) => { const k = st[arr].indexOf(i); if (k >= 0) st[arr].splice(k, 1); else st[arr].push(i); };
@@ -93,11 +123,13 @@ async function start() {
   const wa = (msg) => window.open(`https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(msg)}`, '_blank');
   const hi = `שלום${c.name ? ' ' + c.name : ''}`;
   $('#oConfirm').onclick = () => {
+    const cur = loadOrders().find((x) => x.key === KEYO);
+    if (!cur || cur.status !== 'sent') upsertOrder({ key: KEYO, status: 'ok' });
     const missing = st.miss.map((i) => '• ' + o.items[i].name);
     wa(`${hi}, קיבלנו את ההזמנה מס׳ ${o.id} (${t.lines} מוצרים). תודה!` +
       (missing.length ? `\n\nחסר כרגע במלאי:\n${missing.join('\n')}\nשאר ההזמנה בטיפול.` : '\nנעדכן כשהיא יוצאת אליכם.') + `\n${BUSINESS}`);
   };
-  $('#oShipped').onclick = () => wa(`${hi}, ההזמנה מס׳ ${o.id} יצאה אליכם 🚚\nתודה ויום טוב! ${BUSINESS}`);
+  $('#oShipped').onclick = () => upsertOrder({ key: KEYO, status: 'sent' }) || wa(`${hi}, ההזמנה מס׳ ${o.id} יצאה אליכם 🚚\nתודה ויום טוב! ${BUSINESS}`);
   $('#oExcel').onclick = async () => {
     const btn = $('#oExcel'); btn.disabled = true; btn.textContent = 'מכין...';
     try {

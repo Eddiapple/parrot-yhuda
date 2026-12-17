@@ -389,6 +389,27 @@ async function onShareOpt(e) {
   window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
 }
 
+/* ---------- notice for all customers (notice.txt) ---------- */
+async function readNotice() {
+  try { const f = await gh(`/contents/notice.txt?ref=${BRANCH}&t=${Date.now()}`); return { sha: f.sha, text: b64ToText(f.content).trim() }; }
+  catch (e) { if (e.status === 404) return { sha: null, text: '' }; throw e; }
+}
+async function openNotice() {
+  $('#ntcErr').hidden = true; $('#ntcTxt').value = ''; $('#ntcPrev').hidden = true;
+  $('#ntc').hidden = false; document.body.classList.add('no-scroll');
+  try { const n = await readNotice(); $('#ntcTxt').value = n.text; ntcPreview(); } catch (e) { console.error(e); }
+}
+function ntcPreview() { const t = $('#ntcTxt').value.trim(); $('#ntcPrev').hidden = !t; $('#ntcPrev').textContent = 'כך זה ייראה: 📢 ' + t; }
+async function saveNotice(text) {
+  const btn = text ? $('#ntcSave') : $('#ntcDel'); btn.disabled = true;
+  try {
+    const n = await readNotice();
+    await putFile('notice.txt', new TextEncoder().encode(text), text ? `הודעה ללקוחות: ${text}` : 'הסרת ההודעה ללקוחות', n.sha);
+    closeSheet('#ntc'); toast(text ? 'ההודעה פורסמה ✓ תופיע בקטלוג תוך כ־2 דקות' : 'ההודעה הוסרה ✓');
+  } catch (e) { console.error(e); $('#ntcErr').textContent = failMsg(e); $('#ntcErr').hidden = false; }
+  finally { btn.disabled = false; }
+}
+
 /* ---------- undo the last change ---------- */
 let undoArmed = 0;
 async function onUndo() {
@@ -530,6 +551,11 @@ $('#dirtySave').addEventListener('click', onDirtySave);
 $('#dirtyCancel').addEventListener('click', () => { dirty.clear(); render(); });
 $('#undoBtn').addEventListener('click', onUndo);
 $('#shareBtn').addEventListener('click', openShare);
+$('#noticeBtn').addEventListener('click', openNotice);
+$('#ntcClose').addEventListener('click', () => closeSheet('#ntc'));
+$('#ntcTxt').addEventListener('input', ntcPreview);
+$('#ntcSave').addEventListener('click', () => { const t = $('#ntcTxt').value.trim(); if (!t) { $('#ntcErr').textContent = 'כתבו הודעה, או לחצו "הסרת ההודעה"'; $('#ntcErr').hidden = false; return; } saveNotice(t); });
+$('#ntcDel').addEventListener('click', () => saveNotice(''));
 $('#shareOpts').addEventListener('click', onShareOpt);
 $('#shareClose').addEventListener('click', () => closeSheet('#share'));
 $('#xlOut').addEventListener('click', onExport);
@@ -553,7 +579,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help', '#share'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
+  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help', '#share', '#ntc'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
   if (e.key === 'Enter' && !$('#edit').hidden && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); onSave(); }
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
 });

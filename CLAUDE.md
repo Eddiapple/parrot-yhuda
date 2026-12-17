@@ -41,6 +41,8 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - order.html (Yehuda): order with photos/totals, ⬇ Excel, ✓ one-tap WhatsApp confirmation to the customer, call, print.
 - order.html also: tap a line = picked ✓, "חסר" = out of stock (saved per order on that device); "✓ קיבלנו" lists missing items, "🚚 יצאה" = shipped message.
 - Catalog: "💬 לשאול אותנו" (toolbar), "💬 שאלה על המוצר" (photo window), "לבקש מחיר" on price-on-request items; all open Yehuda's chat pre-filled.
+- notice.txt = one-line notice shown at the top of the catalog (admin "📢 הודעה ללקוחות"; customers can dismiss until it changes).
+- order.html with no link = "ההזמנות שלי": every opened order is kept on that device (localStorage py_orders, keyed by the link) with status חדשה / אושרה / יצאה, picked and missing counts.
 - excel.js = shared Excel builder + encodeOrder/decodeOrder (used by app.js and order.js). onSend must stay synchronous.
 
 ## Selling tools (2026-12-17)

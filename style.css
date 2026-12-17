@@ -160,3 +160,8 @@ main{max-width:1200px;margin:auto;padding:12px 10px calc(96px + var(--safe-b))}
 .tool-btn.wa{border-color:var(--wa);color:var(--wa);text-decoration:none;display:inline-flex;align-items:center}
 a.ask{text-decoration:none}a.ask u{text-underline-offset:3px}
 .ask-prod{display:block;text-align:center;margin-top:10px;padding:12px;border-radius:12px;border:1.5px solid var(--wa);color:var(--wa);font-weight:700;text-decoration:none}
+
+.notice{display:flex;align-items:center;gap:8px;margin:4px 14px 6px;padding:9px 12px;border-radius:12px;background:#fff3c4;color:var(--navy);font-weight:700;font-size:14.5px;line-height:1.4;max-width:1172px}
+@media(min-width:1200px){.notice{margin-inline:auto}}
+.notice span{flex:1}
+.notice button{width:28px;height:28px;border-radius:14px;color:var(--navy);flex:none}

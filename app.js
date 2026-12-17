@@ -159,6 +159,16 @@ function onReorder() {
   if (n) { renderSheet(); openSheet('#sheet'); }
 }
 
+/* ---------- notice from Yehuda (notice.txt, edited in the management screen) ---------- */
+async function loadNotice() {
+  try {
+    const t = (await (await fetch('notice.txt?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).text()).trim();
+    if (!t || t.startsWith('<') || load('py_notice_seen', '') === t) return;
+    $('#noticeTxt').textContent = '📢 ' + t; $('#notice').hidden = false;
+    $('#noticeX').onclick = () => { save('py_notice_seen', t); $('#notice').hidden = true; };
+  } catch {}
+}
+
 /* ---------- view: cards / compact list ---------- */
 function setView(v) {
   $('#grid').classList.toggle('list', v === 'list');
@@ -287,7 +297,7 @@ function closeSheets() {
 /* ---------- order (Excel builder lives in excel.js) ---------- */
 function orderId() {
   const d = new Date(); const p = (n) => String(n).padStart(2, '0');
-  return `${p(d.getDate())}${p(d.getMonth() + 1)}${String(d.getFullYear()).slice(2)}-${p(d.getHours())}${p(d.getMinutes())}`;
+  return `${p(d.getDate())}${p(d.getMonth() + 1)}${String(d.getFullYear()).slice(2)}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
 function currentOrder(c, id) {
@@ -417,6 +427,7 @@ async function init() {
   window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+  loadNotice();
   try { await loadProducts(); }
   catch { $('#empty').textContent = 'לא ניתן לטעון את הקטלוג. נסו לרענן.'; $('#empty').hidden = false; return; }
   // a link like ?d=דייג opens that department and the store's phone remembers it; ?c=hot opens sales & new
@@ -427,3 +438,4 @@ async function init() {
   renderCats(); renderGrid(); updateBar(); openProductLink();
 }
 init();
+
