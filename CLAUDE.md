@@ -26,6 +26,14 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
   freshest CSV (sha check plus one retry on 409), so two devices never overwrite each other. Every change is a commit, so it can always be undone from git history.
 - The catalog loads `products.csv?t=<minute>` so changes appear about 1–2 min after Pages rebuilds.
 
+## Desktop management (2026-12-17, owner: "must be very easy for Yehuda on his desktop")
+- Login link: admin.html#key=TOKEN stores the key once and strips it from the address bar.
+- Desktop (≥900px) = table with inline name/price/pack/shown edits → one "שמירת השינויים" (one commit). Mobile keeps the tap-to-edit list.
+- Drag a photo onto a row (or Ctrl+V / drag into the edit window). "מה דורש טיפול" filters: no price / hidden / no photo.
+- Excel: export xlsx (ExcelJS) and import xlsx/csv with a diff preview; rows missing from the file are never deleted.
+- Undo: restores products.csv from the previous commit that touched it. Help sheet "? איך עושים". Esc closes; Enter saves; / = search.
+- Tested only against a mocked GitHub API until the real key exists.
+
 ## Simplifiers (2026-12-16)
 - Repeat order: the last sent order is kept on the customer's phone (`py_last_order`) → "↻ הזמנה חוזרת" when the cart is empty.
 - Compact list view (toggle, remembered) for fast ordering. Product link `?p=SKU` opens the right tab and highlights the product;

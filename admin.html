@@ -20,8 +20,8 @@
 <section id="login" class="login" hidden>
   <img src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
   <h1>ניהול הקטלוג</h1>
-  <p>הכניסה רק למנהל. מדביקים את מפתח הגישה האישי, פעם אחת בכל מכשיר.</p>
-  <label class="fld">מפתח גישה<input id="tokenIn" type="password" autocomplete="off" dir="ltr" spellcheck="false"></label>
+  <p>הכניסה רק למנהל. הכי פשוט: לפתוח את <b>קישור הכניסה האישי</b> שקיבלתם, פעם אחת בכל מחשב או טלפון. מעכשיו המכשיר זוכר אתכם.</p>
+  <label class="fld">או להדביק כאן את מפתח הגישה<input id="tokenIn" type="password" autocomplete="off" dir="ltr" spellcheck="false"></label>
   <p class="err" id="loginErr" hidden></p>
   <button class="primary navy" id="loginBtn">כניסה</button>
 </section>
@@ -40,9 +40,27 @@
     <div id="depts" class="depts"></div>
     <nav id="cats" class="cats"></nav>
   </header>
+  <div class="atools">
+    <button class="tbtn main" id="addBtn">+ מוצר חדש</button>
+    <button class="tbtn" id="bulkBtn">％ עדכון מחירים</button>
+    <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
+    <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
+    <button class="tbtn" id="undoBtn">↶ ביטול השינוי האחרון</button>
+    <button class="tbtn" id="helpBtn">? איך עושים</button>
+  </div>
+  <div class="aflt" id="flt">
+    <span>מה דורש טיפול:</span>
+    <button class="chip" data-f="noprice">בלי מחיר <b id="cNoprice"></b></button>
+    <button class="chip" data-f="hidden">מוסתרים <b id="cHidden"></b></button>
+    <button class="chip" data-f="nophoto">בלי תמונה <b id="cNophoto"></b></button>
+  </div>
   <main><div id="list" class="alist"></div></main>
-  <button class="fab" id="addBtn">+ מוצר חדש</button>
-  <button class="fab fab2" id="bulkBtn">％ עדכון מחירים</button>
+  <div id="dirty" class="dirty" hidden>
+    <span id="dirtyTxt"></span>
+    <button class="primary navy" id="dirtySave">שמירת השינויים</button>
+    <button class="link-btn" id="dirtyCancel">ביטול</button>
+  </div>
+  <div id="dropHint" class="drophint" hidden>שחררו את התמונה על המוצר הרצוי</div>
 </section>
 
 <!-- edit sheet -->
@@ -55,6 +73,7 @@
   <div class="sheet-body">
     <div class="photo">
       <img id="ePhoto" alt="">
+      <p class="drop-note">אפשר גם לגרור לכאן תמונה מהמחשב, או להדביק עם Ctrl+V</p>
       <div class="photo-btns">
         <label class="secondary sm">📷 צילום<input id="eCam" type="file" accept="image/*" capture="environment" hidden></label>
         <label class="secondary sm">🖼️ מהגלריה<input id="eGal" type="file" accept="image/*" hidden></label>
@@ -102,6 +121,47 @@
   <div class="sheet-foot">
     <p class="err" id="bulkErr" hidden></p>
     <button class="primary navy" id="bulkSave">עדכון המחירים</button>
+  </div>
+</div>
+
+<!-- Excel import preview -->
+<div id="imp" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="impTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="impClose" aria-label="סגירה">✕</button>
+    <h2 id="impTitle">עדכון מאקסל</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body cust"><div id="impBody" class="preview"></div></div>
+  <div class="sheet-foot">
+    <p class="err" id="impErr" hidden></p>
+    <button class="primary navy" id="impSave">אישור ועדכון הקטלוג</button>
+  </div>
+</div>
+
+<!-- help -->
+<div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="helpClose" aria-label="סגירה">✕</button>
+    <h2 id="helpTitle">איך עושים</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body help">
+    <h3>לשנות מחיר, שם או כמות באריזה</h3>
+    <p>במחשב: כותבים ישר בטבלה. השורה נצבעת בצהוב, ולמטה לוחצים <b>שמירת השינויים</b>. אפשר לשנות כמה מוצרים ולשמור פעם אחת.<br>בטלפון: לוחצים על המוצר, משנים ולוחצים <b>שמירה</b>.</p>
+    <h3>להחליף תמונה</h3>
+    <p>גוררים תמונה מהמחשב ומשחררים על המוצר בטבלה. או: לוחצים על המוצר ← <b>מהגלריה</b> / <b>צילום</b> / Ctrl+V.</p>
+    <h3>מוצר חדש</h3>
+    <p><b>+ מוצר חדש</b> ← שם, מחיר, קטגוריה, תמונה ← <b>שמירה</b>. המק״ט נקבע לבד.</p>
+    <h3>מוצר אזל מהמלאי</h3>
+    <p>מורידים את הסימון <b>מוצג</b> בטבלה (או "להסתיר מהלקוחות" בעריכה). המוצר נשאר שמור ולא נמחק, ואפשר להחזיר אותו בלחיצה.</p>
+    <h3>להעלות את כל המחירים</h3>
+    <p><b>％ עדכון מחירים</b> ← בוחרים קטגוריה / מחלקה / הכל ← אחוז ← <b>עדכון</b>.</p>
+    <h3>לעבוד באקסל</h3>
+    <p><b>⬇ הורדה לאקסל</b> ← משנים בקובץ (מחירים, שמות, מוצרים חדשים בשורות חדשות) ← שומרים ← <b>⬆ עדכון מאקסל</b>. לפני העדכון מוצג בדיוק מה ישתנה. מוצרים שנמחקו מהקובץ לא נמחקים מהקטלוג.</p>
+    <h3>טעיתי</h3>
+    <p><b>↶ ביטול השינוי האחרון</b> מחזיר את הקטלוג למצב שלפני השינוי האחרון. אפשר ללחוץ כמה פעמים.</p>
+    <h3>מתי זה מופיע אצל הלקוחות?</h3>
+    <p>כדקה–שתיים אחרי השמירה.</p>
   </div>
 </div>
 

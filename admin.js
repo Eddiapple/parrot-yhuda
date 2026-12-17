@@ -14,11 +14,16 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nis = (n) => '₪' + Number(n).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+const hashKey = (location.hash.match(/key=([^&]+)/) || [])[1];
+if (hashKey) { localStorage.setItem('py_admin_key', decodeURIComponent(hashKey)); history.replaceState(null, '', location.pathname); }
 let token = localStorage.getItem('py_admin_key') || '';
 let rows = [];            // [sku, category, name, image, price, pack, hidden]
 let activeDept = ''; let activeCat = 'הכל'; let query = '';
 let editing = null;       // original sku, or null for a new product
 let newPhoto = null;      // Blob of a new photo
+let filter = '';          // '', 'noprice', 'hidden', 'nophoto'
+const dirty = new Map();  // sku -> {name, price, pack, shown} edited in the desktop table, not saved yet
+const wide = () => matchMedia('(min-width: 900px)').matches;
 
 /* ---------- GitHub ---------- */
 async function gh(path, opts = {}) {
@@ -69,26 +74,125 @@ const isHidden = (r) => /^(כן|yes|1|v|x)$/i.test(r[6]);
 const imgSrc = (r) => (r[3] ? (/^https?:|\//.test(r[3]) ? r[3] : IMG_DIR + r[3]) : 'img/icon-192.png');
 
 /* ---------- list ---------- */
+const FILTERS = {
+  noprice: (r) => !r[4],
+  hidden: (r) => isHidden(r),
+  nophoto: (r) => !r[3],
+};
+function visibleRows() {
+  const q = query.trim().toLowerCase();
+  if (q) return rows.filter((r) => r[2].toLowerCase().includes(q) || r[0].toLowerCase().includes(q));
+  if (filter) return rows.filter(FILTERS[filter]);
+  return rows.filter((r) => split(r[1])[0] === activeDept && (activeCat === 'הכל' || split(r[1])[1] === activeCat));
+}
+function cur(r) { // row values including unsaved table edits
+  const d = dirty.get(r[0]) || {};
+  return { name: d.name ?? r[2], price: d.price ?? r[4], pack: d.pack ?? (r[5] || '1'), shown: d.shown ?? !isHidden(r) };
+}
 function render() {
   const depts = [...new Set(rows.map((r) => split(r[1])[0]))].filter(Boolean);
   if (!depts.includes(activeDept)) activeDept = depts[0] || '';
   $('#depts').hidden = depts.length < 2;
-  $('#depts').innerHTML = depts.map((d) => `<button class="dept${d === activeDept ? ' on' : ''}" data-dept="${esc(d)}">${esc(d)}</button>`).join('');
+  $('#depts').innerHTML = depts.map((d) => `<button class="dept${d === activeDept && !filter ? ' on' : ''}" data-dept="${esc(d)}">${esc(d)}</button>`).join('');
   const cats = ['הכל', ...new Set(rows.filter((r) => split(r[1])[0] === activeDept).map((r) => split(r[1])[1]))];
   if (!cats.includes(activeCat)) activeCat = 'הכל';
-  $('#cats').innerHTML = cats.map((c) => `<button class="chip${c === activeCat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
-  const q = query.trim().toLowerCase();
-  const list = rows.filter((r) => q
-    ? r[2].toLowerCase().includes(q) || r[0].toLowerCase().includes(q)
-    : split(r[1])[0] === activeDept && (activeCat === 'הכל' || split(r[1])[1] === activeCat));
-  $('#list').innerHTML = list.map((r) => `
-    <button class="arow${isHidden(r) ? ' off' : ''}" data-sku="${esc(r[0])}">
+  $('#cats').innerHTML = cats.map((c) => `<button class="chip${c === activeCat && !filter ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+  for (const [k, f] of Object.entries(FILTERS)) {
+    const n = rows.filter(f).length;
+    $('#c' + k[0].toUpperCase() + k.slice(1)).textContent = n;
+    document.querySelector(`[data-f="${k}"]`).classList.toggle('on', filter === k);
+  }
+  const list = visibleRows();
+  if (wide()) {
+    $('#list').className = 'atable';
+    $('#list').innerHTML = list.length ? `<div class="th"><span>תמונה</span><span>שם המוצר</span><span>מק״ט · קטגוריה</span><span>מחיר לפני מע״מ</span><span>באריזה</span><span>מוצג</span><span></span></div>` +
+      list.map((r) => { const v = cur(r); return `
+      <div class="tr${dirty.has(r[0]) ? ' chg' : ''}${v.shown ? '' : ' off'}" data-row="${esc(r[0])}">
+        <button class="timg" data-open="${esc(r[0])}" title="לחיצה לעריכה · אפשר לגרור לכאן תמונה חדשה"><img src="${esc(imgSrc(r))}" alt="" loading="lazy"></button>
+        <input class="tname" data-k="name" value="${esc(v.name)}">
+        <span class="tmeta">${/^X/i.test(r[0]) ? 'ללא מק״ט' : esc(r[0])}<br><small>${esc(split(r[1])[1])}</small></span>
+        <input class="tprice" data-k="price" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(v.price)}" placeholder="לפי הצעה">
+        <input class="tpack" data-k="pack" type="number" min="1" inputmode="numeric" value="${esc(v.pack)}">
+        <label class="tshow"><input type="checkbox" data-k="shown"${v.shown ? ' checked' : ''}></label>
+        <button class="link-btn" data-open="${esc(r[0])}">עריכה</button>
+      </div>`; }).join('') : '<p class="empty">לא נמצאו מוצרים</p>';
+  } else {
+    $('#list').className = 'alist';
+    $('#list').innerHTML = list.map((r) => `
+    <button class="arow${isHidden(r) ? ' off' : ''}" data-open="${esc(r[0])}">
       <img src="${esc(imgSrc(r))}" alt="" loading="lazy">
       <span><span class="n">${esc(r[2])}</span><br><span class="m">${/^X/i.test(r[0]) ? 'ללא מק״ט' : 'מק״ט ' + esc(r[0])} · ${esc(split(r[1])[1])}</span></span>
       <span class="p">${r[4] ? nis(r[4]) : 'לפי הצעה'}</span>
     </button>`).join('') || '<p class="empty">לא נמצאו מוצרים</p>';
+  }
   $('#deptList').innerHTML = depts.map((d) => `<option value="${esc(d)}">`).join('');
+  updateDirty();
 }
+
+/* ---------- inline table edits (desktop) ---------- */
+function onTableInput(e) {
+  const el = e.target; const k = el.dataset.k; if (!k) return;
+  const tr = el.closest('[data-row]'); const sku = tr.dataset.row; const r = rows.find((x) => x[0] === sku);
+  const d = { ...(dirty.get(sku) || {}) };
+  d[k] = k === 'shown' ? el.checked : el.value.trim();
+  const orig = { name: r[2], price: r[4], pack: r[5] || '1', shown: !isHidden(r) };
+  for (const key of Object.keys(d)) if (String(d[key]) === String(orig[key])) delete d[key];
+  if (Object.keys(d).length) dirty.set(sku, d); else dirty.delete(sku);
+  tr.classList.toggle('chg', dirty.has(sku));
+  if (k === 'shown') tr.classList.toggle('off', !el.checked);
+  updateDirty();
+}
+function updateDirty() {
+  const n = dirty.size; $('#dirty').hidden = !n;
+  $('#dirtyTxt').textContent = n === 1 ? 'מוצר אחד שונה ועוד לא נשמר' : `${n} מוצרים שונו ועוד לא נשמרו`;
+}
+async function onDirtySave() {
+  for (const [sku, d] of dirty) {
+    if ('name' in d && !d.name) return toast('יש מוצר בלי שם. נא להשלים לפני השמירה');
+    if ('price' in d && d.price && !(parseFloat(d.price) >= 0)) return toast('יש מחיר לא תקין');
+  }
+  const btn = $('#dirtySave'); btn.disabled = true; btn.textContent = 'שומר...';
+  try {
+    const n = dirty.size;
+    await save((rs) => {
+      for (const r of rs) {
+        const d = dirty.get(r[0]); if (!d) continue;
+        if ('name' in d) r[2] = d.name;
+        if ('price' in d) r[4] = d.price ? String(Math.round(parseFloat(d.price) * 100) / 100) : '';
+        if ('pack' in d) r[5] = String(Math.max(1, parseInt(d.pack, 10) || 1));
+        if ('shown' in d) r[6] = d.shown ? '' : 'כן';
+      }
+      return { rows: rs, message: `עדכון ${n} מוצרים מהטבלה` };
+    });
+    dirty.clear(); render(); toast(`${n === 1 ? 'השינוי נשמר' : n + ' שינויים נשמרו'} ✓ יופיע בקטלוג תוך כ־2 דקות`);
+  } catch (e) { console.error(e); toast(failMsg(e)); }
+  finally { btn.disabled = false; btn.textContent = 'שמירת השינויים'; }
+}
+const failMsg = (e) => (e.status === 401 || e.status === 403 ? 'מפתח הגישה לא תקף. צריך להתחבר מחדש.' : 'השמירה נכשלה. בדקו חיבור לאינטרנט ונסו שוב.');
+
+/* ---------- photos: resize, drag & drop, paste ---------- */
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+  const M = 900; const k = Math.min(1, M / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.88));
+}
+async function uploadPhoto(sku, name, blob) {
+  const image = `${sku.replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.jpg`;
+  await putFile(IMG_DIR + image, new Uint8Array(await blob.arrayBuffer()), `תמונה: ${name}`);
+  return image;
+}
+async function setRowPhoto(sku, file) {
+  const r = rows.find((x) => x[0] === sku); if (!r) return;
+  toast('מעלה תמונה...');
+  try {
+    const image = await uploadPhoto(sku, r[2], await toJpeg(file));
+    await save((rs) => { const x = rs.find((y) => y[0] === sku); if (x) x[3] = image; return { rows: rs, message: `תמונה חדשה: ${r[2]}` }; });
+    render(); toast('התמונה הוחלפה ✓ תופיע בקטלוג תוך כ־2 דקות');
+  } catch (e) { console.error(e); toast(failMsg(e)); }
+}
+const imgFile = (dt) => [...(dt?.files || [])].find((f) => f.type.startsWith('image/'));
 
 /* ---------- edit ---------- */
 function openEdit(sku) {
@@ -112,14 +216,11 @@ function closeEdit() { $('#edit').hidden = true; document.body.classList.remove(
 
 async function onPhoto(e) {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
-    const M = 700; const k = Math.min(1, M / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
-    newPhoto = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85));
-    $('#ePhoto').src = URL.createObjectURL(newPhoto);
-  } catch { toast('לא הצלחתי לקרוא את התמונה'); }
+  await useEditPhoto(file);
+}
+async function useEditPhoto(file) {
+  try { newPhoto = await toJpeg(file); $('#ePhoto').src = URL.createObjectURL(newPhoto); }
+  catch { toast('לא הצלחתי לקרוא את התמונה'); }
 }
 
 function nextSku(rs) {
@@ -155,10 +256,7 @@ async function onSave() {
     if (!sku) sku = orig && /^X/i.test(orig) ? orig : (orig || nextSku(fresh));
     if (sku !== orig && fresh.some((r) => r[0] === sku)) { fail('המק״ט ' + sku + ' כבר קיים'); return; }
     let image = orig ? (fresh.find((r) => r[0] === orig) || [])[3] || '' : '';
-    if (newPhoto) {
-      image = `${sku.replace(/[^\w-]/g, '')}-${Date.now().toString(36)}.jpg`;
-      await putFile(IMG_DIR + image, new Uint8Array(await newPhoto.arrayBuffer()), `תמונה: ${name}`);
-    }
+    if (newPhoto) image = await uploadPhoto(sku, name, newPhoto);
     const price = priceRaw ? String(Math.round(parseFloat(priceRaw) * 100) / 100) : '';
     const row = [sku, dept ? `${dept} · ${cat}` : cat, name, image, price, String(Math.max(1, parseInt($('#ePack').value, 10) || 1)), $('#eHidden').checked ? 'כן' : ''];
     await save((rs) => {
@@ -171,7 +269,7 @@ async function onSave() {
     });
     closeEdit(); render(); toast('נשמר ✓ יופיע בקטלוג תוך כ־2 דקות');
   } catch (e) {
-    console.error(e); fail(e.status === 401 || e.status === 403 ? 'מפתח הגישה לא תקף. צריך להתחבר מחדש.' : 'השמירה נכשלה. בדקו חיבור לאינטרנט ונסו שוב.');
+    console.error(e); fail(failMsg(e));
   } finally { btn.disabled = false; btn.textContent = 'שמירה'; }
 }
 
@@ -239,9 +337,115 @@ async function onDelete() {
   finally { btn.disabled = false; btn.textContent = 'מחיקת המוצר'; delArmed = 0; }
 }
 
+/* ---------- undo the last change ---------- */
+let undoArmed = 0;
+async function onUndo() {
+  const btn = $('#undoBtn');
+  try {
+    const commits = await gh(`/commits?path=${encodeURIComponent(CSV_PATH)}&sha=${BRANCH}&per_page=2&t=${Date.now()}`);
+    if (commits.length < 2) return toast('אין שינוי קודם לבטל');
+    const last = commits[0].commit.message.split('\n')[0];
+    if (Date.now() - undoArmed > 5000) { undoArmed = Date.now(); toast(`ללחוץ שוב כדי לבטל: "${last}"`); return; }
+    undoArmed = 0; btn.disabled = true;
+    const prev = await gh(`/contents/${encodeURIComponent(CSV_PATH)}?ref=${commits[1].sha}`);
+    const old = parseCSV(b64ToText(prev.content));
+    await save(() => ({ rows: old, message: `ביטול: ${last}` }));
+    dirty.clear(); render(); toast('השינוי האחרון בוטל ✓');
+  } catch (e) { console.error(e); toast(failMsg(e)); }
+  finally { btn.disabled = false; }
+}
+
+/* ---------- Excel: export and import ---------- */
+let excelLib = null;
+const loadExcel = () => excelLib ||= new Promise((ok, fail) => {
+  const s = document.createElement('script'); s.src = 'vendor/exceljs.min.js';
+  s.onload = () => ok(window.ExcelJS); s.onerror = fail; document.head.appendChild(s);
+});
+const XL_HEAD = ['מק״ט', 'מחלקה', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה לפני מע״מ', 'יחידות באריזה', 'מוסתר (כן/ריק)', 'תמונה'];
+async function onExport() {
+  try {
+    const ExcelJS = await loadExcel();
+    const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('מוצרים', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+    ws.columns = [10, 14, 22, 44, 18, 14, 14, 26].map((width) => ({ width }));
+    ws.addRow(XL_HEAD).eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1A6F' } }; });
+    for (const r of rows) { const [d, c] = split(r[1]); ws.addRow([r[0], d, c, r[2], r[4] === '' ? '' : +r[4], +(r[5] || 1), isHidden(r) ? 'כן' : '', r[3]]); }
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `קטלוג פארוט יהודה ${new Date().toLocaleDateString('he-IL').replace(/\./g, '-')}.xlsx`; a.click();
+    toast('הקובץ ירד ✓ משנים בו ושומרים, ואז "עדכון מאקסל"');
+  } catch (e) { console.error(e); toast('ההורדה נכשלה'); }
+}
+let impPlan = null;
+async function readSheet(file) {
+  if (/\.csv$/i.test(file.name)) {
+    const rs = parseCSV(await file.text());
+    return rs.map((r) => { const [d, c] = split(r[1]); return { sku: r[0], dept: d, cat: c, name: r[2], price: r[4], pack: r[5], hidden: r[6], image: r[3] }; });
+  }
+  const ExcelJS = await loadExcel(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
+  const ws = wb.worksheets[0]; const head = ws.getRow(1).values.map((v) => String(v ?? '').trim());
+  const col = (re) => head.findIndex((h) => re.test(h));
+  const ix = { sku: col(/מק/), dept: col(/מחלקה/), cat: col(/קטגוריה/), name: col(/שם/), price: col(/מחיר/), pack: col(/באריזה/), hidden: col(/מוסתר/), image: col(/תמונה/) };
+  if (ix.name < 0 || ix.price < 0) throw new Error('missing columns');
+  const out = [];
+  ws.eachRow((row, n) => {
+    if (n === 1) return; const v = (i) => { if (i < 0) return ''; let x = row.getCell(i).value; if (x && typeof x === 'object') x = x.result ?? x.text ?? ''; return String(x ?? '').trim(); };
+    const o = {}; for (const k of Object.keys(ix)) o[k] = v(ix[k]);
+    if (o.name) out.push(o);
+  });
+  return out;
+}
+async function onImportFile(e) {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+    const items = await readSheet(file);
+    const bySku = new Map(rows.map((r) => [r[0], r]));
+    const changes = []; const added = []; const bad = [];
+    for (const it of items) {
+      const price = it.price === '' ? '' : String(Math.round(parseFloat(String(it.price).replace(/[^\d.]/g, '')) * 100) / 100);
+      if (it.price !== '' && price === 'NaN') { bad.push(it.name); continue; }
+      const r = it.sku && bySku.get(it.sku);
+      if (r) {
+        const [d0, c0] = split(r[1]);
+        const nr = [r[0], (it.dept || d0) ? `${it.dept || d0} · ${it.cat || c0}` : (it.cat || c0), it.name, it.image || r[3], price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : ''];
+        const diff = []; if (nr[2] !== r[2]) diff.push('שם'); if (nr[4] !== r[4]) diff.push(`מחיר ${r[4] ? nis(r[4]) : '—'} ← ${nr[4] ? nis(nr[4]) : 'לפי הצעה'}`);
+        if (nr[5] !== (r[5] || '1')) diff.push('אריזה'); if (nr[6] !== (isHidden(r) ? 'כן' : '')) diff.push(nr[6] ? 'הוסתר' : 'מוצג'); if (nr[1] !== r[1]) diff.push('קטגוריה'); if (nr[3] !== r[3]) diff.push('תמונה');
+        if (diff.length) changes.push({ sku: r[0], row: nr, name: it.name, diff });
+      } else {
+        if (!it.cat) { bad.push(it.name + ' (חסרה קטגוריה)'); continue; }
+        added.push({ sku: it.sku, row: [it.sku, it.dept ? `${it.dept} · ${it.cat}` : it.cat, it.name, it.image, price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : ''] });
+      }
+    }
+    impPlan = { changes, added };
+    $('#impBody').innerHTML = (!changes.length && !added.length) ? 'אין שינויים בקובץ לעומת הקטלוג.' :
+      `<b>${changes.length}</b> מוצרים ישתנו, <b>${added.length}</b> מוצרים חדשים יתווספו.<br>` +
+      changes.slice(0, 12).map((c) => `• ${esc(c.name)}: ${esc(c.diff.join(', '))}`).join('<br>') + (changes.length > 12 ? `<br>ועוד ${changes.length - 12}...` : '') +
+      (added.length ? '<br><br><b>חדשים:</b><br>' + added.slice(0, 8).map((a) => '• ' + esc(a.row[2])).join('<br>') : '') +
+      (bad.length ? `<br><br><span class="danger">שורות שלא נקלטו (${bad.length}): ${esc(bad.slice(0, 5).join(', '))}</span>` : '') +
+      '<br><br><small>מוצרים שלא מופיעים בקובץ נשארים בקטלוג כמו שהם.</small>';
+    $('#impSave').hidden = !changes.length && !added.length; $('#impErr').hidden = true;
+    $('#imp').hidden = false; document.body.classList.add('no-scroll');
+  } catch (err) { console.error(err); toast('לא הצלחתי לקרוא את הקובץ. צריך את הקובץ שירד מ"הורדה לאקסל"'); }
+}
+async function onImportSave() {
+  if (!impPlan) return; const btn = $('#impSave'); btn.disabled = true; btn.textContent = 'מעדכן...';
+  try {
+    const { changes, added } = impPlan;
+    await save((rs) => {
+      for (const c of changes) { const i = rs.findIndex((r) => r[0] === c.sku); if (i >= 0) rs[i] = c.row; }
+      for (const a of added) {
+        const row = [...a.row]; if (!row[0] || rs.some((r) => r[0] === row[0])) row[0] = nextSku(rs);
+        let at = -1; rs.forEach((r, k) => { if (r[1] === row[1]) at = k; }); rs.splice(at >= 0 ? at + 1 : rs.length, 0, row);
+      }
+      return { rows: rs, message: `עדכון מאקסל: ${changes.length} שינויים, ${added.length} חדשים` };
+    });
+    closeSheet('#imp'); dirty.clear(); render(); toast('הקטלוג עודכן מהאקסל ✓ יופיע תוך כ־2 דקות');
+  } catch (e) { console.error(e); $('#impErr').textContent = failMsg(e); $('#impErr').hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'אישור ועדכון הקטלוג'; }
+}
+function closeSheet(id) { $(id).hidden = true; document.body.classList.remove('no-scroll'); }
+
 function toast(msg) {
   const el = $('#toast'); el.textContent = msg; el.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3000);
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 4500);
 }
 
 /* ---------- start ---------- */
@@ -262,10 +466,43 @@ $('#loginBtn').addEventListener('click', () => {
   localStorage.setItem('py_admin_key', token); $('#tokenIn').value = ''; start();
 });
 $('#logout').addEventListener('click', () => { localStorage.removeItem('py_admin_key'); token = ''; location.reload(); });
-$('#depts').addEventListener('click', (e) => { const b = e.target.closest('[data-dept]'); if (b) { activeDept = b.dataset.dept; activeCat = 'הכל'; render(); } });
-$('#cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) { activeCat = b.dataset.cat; render(); } });
+$('#depts').addEventListener('click', (e) => { const b = e.target.closest('[data-dept]'); if (b) { activeDept = b.dataset.dept; activeCat = 'הכל'; filter = ''; render(); } });
+$('#cats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (b) { activeCat = b.dataset.cat; filter = ''; render(); } });
+$('#flt').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { filter = filter === b.dataset.f ? '' : b.dataset.f; render(); } });
 $('#q').addEventListener('input', (e) => { query = e.target.value; render(); });
-$('#list').addEventListener('click', (e) => { const b = e.target.closest('[data-sku]'); if (b) openEdit(b.dataset.sku); });
+$('#list').addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (b) openEdit(b.dataset.open); });
+$('#list').addEventListener('input', onTableInput);
+$('#list').addEventListener('change', onTableInput);
+$('#list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset.k) { e.preventDefault(); onDirtySave(); } });
+$('#dirtySave').addEventListener('click', onDirtySave);
+$('#dirtyCancel').addEventListener('click', () => { dirty.clear(); render(); });
+$('#undoBtn').addEventListener('click', onUndo);
+$('#xlOut').addEventListener('click', onExport);
+$('#xlIn').addEventListener('change', onImportFile);
+$('#impSave').addEventListener('click', onImportSave);
+$('#impClose').addEventListener('click', () => closeSheet('#imp'));
+$('#helpBtn').addEventListener('click', () => { $('#help').hidden = false; document.body.classList.add('no-scroll'); });
+$('#helpClose').addEventListener('click', () => closeSheet('#help'));
+matchMedia('(min-width: 900px)').addEventListener('change', () => rows.length && render());
+// drag a photo from the computer onto a product row, or into the edit window
+let dragN = 0;
+document.addEventListener('dragenter', (e) => { if ([...e.dataTransfer.types].includes('Files')) { dragN++; if ($('#edit').hidden) $('#dropHint').hidden = false; } });
+document.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('#dropHint').hidden = true; } });
+document.addEventListener('dragover', (e) => { e.preventDefault(); document.querySelectorAll('.tr.drop').forEach((x) => x.classList.remove('drop')); const tr = e.target.closest && e.target.closest('[data-row]'); if (tr) tr.classList.add('drop'); });
+document.addEventListener('drop', (e) => {
+  e.preventDefault(); dragN = 0; $('#dropHint').hidden = true; document.querySelectorAll('.tr.drop').forEach((x) => x.classList.remove('drop'));
+  const f = imgFile(e.dataTransfer); if (!f) return;
+  if (!$('#edit').hidden) return useEditPhoto(f);
+  const tr = e.target.closest && e.target.closest('[data-row]');
+  if (tr) setRowPhoto(tr.dataset.row, f); else toast('צריך לשחרר את התמונה על שורה של מוצר');
+});
+document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
+  if (e.key === 'Enter' && !$('#edit').hidden && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); onSave(); }
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
+});
+window.addEventListener('beforeunload', (e) => { if (dirty.size) { e.preventDefault(); e.returnValue = ''; } });
 $('#addBtn').addEventListener('click', () => openEdit(null));
 $('#editClose').addEventListener('click', closeEdit);
 $('#eDept').addEventListener('input', fillCats);
