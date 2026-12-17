@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>קטלוג להדפסה | Parrot Yhuda</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+<style>
+@page{size:A4;margin:10mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:Heebo,system-ui,Arial,sans-serif;color:#13203a;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{max-width:210mm;margin:auto;padding:10px 12px}
+.hd{display:flex;align-items:center;gap:14px;border-bottom:3px solid #1596DC;padding-bottom:8px;margin-bottom:8px}
+.hd img{height:54px;width:auto}
+.hd h1{margin:0;font-size:22px;color:#0A1A6F}
+.hd p{margin:2px 0 0;font-size:13px;color:#566}
+.hd .sp{flex:1}
+.hd .ct{text-align:left;font-size:13px;line-height:1.5}
+.pbtn{margin:6px 0 10px;height:42px;padding:0 20px;border-radius:21px;border:0;background:#1596DC;color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+h2{margin:12px 0 6px;font-size:16px;color:#0A1A6F;border-inline-start:5px solid #1596DC;padding-inline-start:8px;break-after:avoid}
+.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.it{border:1px solid #d9e0ea;border-radius:8px;padding:5px;text-align:center;break-inside:avoid;display:flex;flex-direction:column}
+.it img{width:100%;height:30mm;object-fit:contain}
+.it .n{font-size:11.5px;font-weight:500;line-height:1.25;min-height:2.5em;margin-top:2px}
+.it .s{font-size:10px;color:#667}
+.it .p{font-size:13px;font-weight:800;color:#0A1A6F}
+.it .p small{font-weight:400;color:#667;font-size:9.5px}
+.it.out{opacity:.55}
+.ft{margin-top:10px;font-size:11px;color:#667;text-align:center}
+.msg{padding:30px;text-align:center}
+@media print{.pbtn{display:none}.pg{padding:0}}
+</style>
+</head>
+<body>
+<div class="pg">
+  <div class="hd">
+    <img src="img/logo.png" alt="Parrot Yhuda">
+    <div><h1 id="t">קטלוג סיטונאי</h1><p id="sub">המחירים ליחידה, לפני מע״מ</p></div>
+    <span class="sp"></span>
+    <div class="ct">Parrot Yhuda<br>📞 050-4858559<br><span id="dt"></span></div>
+  </div>
+  <button class="pbtn" id="pb">🖨 הדפסה</button>
+  <div id="out"><p class="msg">טוען את הקטלוג...</p></div>
+  <p class="ft">להזמנה: בקשו מאיתנו את הקישור לקטלוג הדיגיטלי · 050-4858559</p>
+</div>
+<script>
+'use strict';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nis = (n) => '₪' + n.toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function parseCSV(text) {
+  text = text.replace(/^﻿/, ''); const rows = []; let row = []; let f = ''; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"' && f === '') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f !== '' || row.length) { row.push(f); rows.push(row); }
+  return rows.filter((r) => r.some((x) => x.trim() !== '')).slice(1);
+}
+document.getElementById('dt').textContent = new Date().toLocaleDateString('he-IL');
+document.getElementById('pb').onclick = () => window.print();
+(async () => {
+  const dept = new URLSearchParams(location.search).get('d') || '';
+  let rows;
+  try { rows = parseCSV(await (await fetch('products.csv?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).text()); }
+  catch { document.getElementById('out').innerHTML = '<p class="msg">לא ניתן לטעון את הקטלוג. נסו לרענן.</p>'; return; }
+  const items = rows.map((r) => {
+    const [a, b] = String(r[1] || '').split('·').map((x) => x.trim()); const img = (r[3] || '').trim();
+    return { sku: (r[0] || '').trim(), dept: b ? a : '', cat: b || a || 'כללי', name: (r[2] || '').trim(),
+      img: img ? (/^https?:|\//.test(img) ? img : 'img/products/' + img) : '', price: parseFloat(String(r[4] || '').replace(/[^\d.]/g, '')) || 0,
+      pack: Math.max(1, parseInt(r[5], 10) || 1), hidden: /^(כן|yes|1|v|x)$/i.test(String(r[6] || '').trim()), out: /אזל/.test(r[7] || '') };
+  }).filter((p) => p.sku && p.name && !p.hidden && (!dept || p.dept === dept));
+  if (dept) { document.getElementById('t').textContent = 'קטלוג סיטונאי · ' + dept; document.title = 'קטלוג ' + dept + ' | Parrot Yhuda'; }
+  if (!items.length) { document.getElementById('out').innerHTML = '<p class="msg">אין מוצרים להצגה.</p>'; return; }
+  let html = ''; const cats = [...new Set(items.map((p) => (dept ? '' : (p.dept ? p.dept + ' · ' : '')) + p.cat))];
+  for (const c of cats) {
+    html += `<h2>${esc(c)}</h2><div class="g">` + items.filter((p) => (dept ? '' : (p.dept ? p.dept + ' · ' : '')) + p.cat === c).map((p) => `
+      <div class="it${p.out ? ' out' : ''}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="eager">` : '<img alt="" src="img/icon-192.png">'}
+        <div class="n">${esc(p.name)}</div>
+        <div class="s">${/^X/i.test(p.sku) ? '&nbsp;' : 'מק״ט ' + esc(p.sku)}${p.pack > 1 ? ' · ' + p.pack + ' יח׳ באריזה' : ''}</div>
+        <div class="p">${p.out ? 'אזל זמנית' : p.price > 0 ? nis(p.price) : 'לפי הצעה'}</div></div>`).join('') + '</div>';
+  }
+  document.getElementById('out').innerHTML = html;
+  // print once every picture is in (or failed), so the page is never printed half-empty
+  await Promise.all([...document.images].map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))));
+  window.print();
+})();
+</script>
+</body>
+</html>

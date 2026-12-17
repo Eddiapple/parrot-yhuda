@@ -9,7 +9,8 @@ const CSV_PATH = 'products.csv';
 const IMG_DIR = 'img/products/';
 const API = 'https://api.github.com/repos/' + REPO;
 const HEAD = ['מקט', 'קטגוריה', 'שם מוצר', 'תמונה', 'מחיר ליחידה', 'יחידות באריזה', 'מוסתר', 'תגית'];
-const tagOf = (v) => (/מבצע/.test(v || '') ? 'מבצע' : /חדש/.test(v || '') ? 'חדש' : '');
+const tagOf = (v) => (/מבצע/.test(v || '') ? 'מבצע' : /חדש/.test(v || '') ? 'חדש' : /אזל/.test(v || '') ? 'אזל' : '');
+const hotTag = (r) => ['מבצע', 'חדש'].includes(tagOf(r[7]));   // sales messages never list out-of-stock items
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,7 +113,7 @@ function render() {
       list.map((r) => { const v = cur(r); return `
       <div class="tr${dirty.has(r[0]) ? ' chg' : ''}${v.shown ? '' : ' off'}" data-row="${esc(r[0])}">
         <button class="timg" data-open="${esc(r[0])}" title="לחיצה לעריכה · אפשר לגרור לכאן תמונה חדשה"><img src="${esc(imgSrc(r))}" alt="" loading="lazy"></button>
-        <span class="tnamewrap">${tagOf(r[7]) ? `<span class="ttag${tagOf(r[7]) === 'מבצע' ? ' sale' : ''}">${tagOf(r[7])}</span>` : ''}<input class="tname" data-k="name" value="${esc(v.name)}"></span>
+        <span class="tnamewrap">${tagOf(r[7]) ? `<span class="ttag${tagOf(r[7]) === 'מבצע' ? ' sale' : tagOf(r[7]) === 'אזל' ? ' out' : ''}">${tagOf(r[7])}</span>` : ''}<input class="tname" data-k="name" value="${esc(v.name)}"></span>
         <span class="tmeta">${/^X/i.test(r[0]) ? 'ללא מק״ט' : esc(r[0])}<br><small>${esc(split(r[1])[1])}</small></span>
         <input class="tprice" data-k="price" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(v.price)}" placeholder="לפי הצעה">
         <input class="tpack" data-k="pack" type="number" min="1" inputmode="numeric" value="${esc(v.pack)}">
@@ -124,7 +125,7 @@ function render() {
     $('#list').innerHTML = list.map((r) => `
     <button class="arow${isHidden(r) ? ' off' : ''}" data-open="${esc(r[0])}">
       <img src="${esc(imgSrc(r))}" alt="" loading="lazy">
-      <span><span class="n">${esc(r[2])}</span><br><span class="m">${/^X/i.test(r[0]) ? 'ללא מק״ט' : 'מק״ט ' + esc(r[0])} · ${esc(split(r[1])[1])}</span></span>
+      <span><span class="n">${tagOf(r[7]) === 'אזל' ? '⛔ ' : ''}${esc(r[2])}</span><br><span class="m">${/^X/i.test(r[0]) ? 'ללא מק״ט' : 'מק״ט ' + esc(r[0])} · ${esc(split(r[1])[1])}</span></span>
       <span class="p">${r[4] ? nis(r[4]) : 'לפי הצעה'}</span>
     </button>`).join('') || '<p class="empty">לא נמצאו מוצרים</p>';
   }
@@ -367,8 +368,9 @@ async function onDelete() {
 const siteUrl = () => location.origin + location.pathname.replace(/admin\.html$/, '');
 function openShare() {
   const depts = [...new Set(rows.map((r) => split(r[1])[0]))].filter(Boolean);
-  const hot = rows.filter((r) => tagOf(r[7]) && !isHidden(r));
+  const hot = rows.filter((r) => hotTag(r) && !isHidden(r));
   const opts = [{ id: '', label: 'כל הקטלוג', hint: 'לכל לקוח' }, ...depts.map((d) => ({ id: 'd:' + d, label: 'רק ' + d, hint: `נפתח ישר על ${d}, והטלפון של הלקוח זוכר את זה` }))];
+  opts.push({ id: 'p:', label: '🖨 קטלוג להדפסה', hint: 'דף מסודר להדפסה, כל הקטלוג' }, ...depts.map((d) => ({ id: 'p:' + d, label: '🖨 להדפסה: ' + d, hint: 'דף מסודר להדפסה, רק ' + d })));
   if (hot.length) opts.push({ id: 'hot', label: `הודעת מבצעים וחדשים (${hot.length} מוצרים)`, hint: 'הודעה מוכנה עם רשימת המוצרים והמחירים' });
   $('#shareOpts').innerHTML = opts.map((o) => `<button class="sopt" data-s="${esc(o.id)}"><b>${esc(o.label)}</b><small>${esc(o.hint)}</small></button>`).join('');
   $('#share').hidden = false; document.body.classList.add('no-scroll');
@@ -376,10 +378,11 @@ function openShare() {
 async function onShareOpt(e) {
   const b = e.target.closest('[data-s]'); if (!b) return;
   const id = b.dataset.s; let url = siteUrl(); let text;
+  if (id.startsWith('p:')) { window.open(url + 'print.html' + (id.length > 2 ? '?d=' + encodeURIComponent(id.slice(2)) : ''), '_blank'); return; }
   if (id.startsWith('d:')) { const d = id.slice(2); url += '?d=' + encodeURIComponent(d); text = `שלום! זה הקטלוג הסיטונאי של Parrot Yhuda: ציוד ${d}.\nבוחרים מוצרים וכמויות, וההזמנה מגיעה אליי לווטסאפ:`; }
   else if (id === 'hot') {
     url += '?c=hot';
-    const hot = rows.filter((r) => tagOf(r[7]) && !isHidden(r));
+    const hot = rows.filter((r) => hotTag(r) && !isHidden(r));
     const line = (r) => `• ${r[2]}${r[4] ? ' – ' + nis(r[4]) : ''}`;
     const sale = hot.filter((r) => tagOf(r[7]) === 'מבצע'); const neu = hot.filter((r) => tagOf(r[7]) === 'חדש');
     text = 'שלום! עדכון מ-Parrot Yhuda 👇\n' + (sale.length ? '\n🔥 מבצעים:\n' + sale.slice(0, 15).map(line).join('\n') + '\n' : '') +
@@ -398,7 +401,7 @@ async function openNotice() {
   $('#ntcErr').hidden = true; $('#ntcTxt').value = ''; $('#ntcPrev').hidden = true; $('#minIn').value = '';
   $('#ntc').hidden = false; document.body.classList.add('no-scroll');
   try { const n = await readNotice(); $('#ntcTxt').value = n.text; ntcPreview(); } catch (e) { console.error(e); }
-  try { const s = await readSettings(); $('#minIn').value = s.data.minOrder || ''; } catch (e) { console.error(e); }
+  try { const s = await readSettings(); $('#minIn').value = s.data.minOrder || ''; $('#delivIn').value = s.data.delivery || ''; } catch (e) { console.error(e); }
 }
 async function readSettings() {
   try { const f = await gh(`/contents/settings.json?ref=${BRANCH}&t=${Date.now()}`); return { sha: f.sha, data: JSON.parse(b64ToText(f.content) || '{}') }; }
@@ -410,6 +413,15 @@ async function saveMin() {
     const s = await readSettings(); const data = { ...s.data, minOrder: v };
     await putFile('settings.json', new TextEncoder().encode(JSON.stringify(data)), v ? `מינימום הזמנה ₪${v}` : 'ביטול מינימום הזמנה', s.sha);
     toast(v ? `מינימום הזמנה ₪${v} נשמר ✓` : 'בוטל מינימום ההזמנה ✓');
+  } catch (e) { console.error(e); $('#ntcErr').textContent = failMsg(e); $('#ntcErr').hidden = false; }
+  finally { btn.disabled = false; }
+}
+async function saveDeliv() {
+  const v = $('#delivIn').value.trim().slice(0, 200); const btn = $('#delivSave'); btn.disabled = true;
+  try {
+    const s = await readSettings(); const data = { ...s.data, delivery: v };
+    await putFile('settings.json', new TextEncoder().encode(JSON.stringify(data)), v ? 'פרטי חלוקה ומשלוחים' : 'הסרת פרטי החלוקה', s.sha);
+    toast(v ? 'פרטי החלוקה נשמרו ✓ יופיעו ללקוחות תוך כ־2 דקות' : 'פרטי החלוקה הוסרו ✓');
   } catch (e) { console.error(e); $('#ntcErr').textContent = failMsg(e); $('#ntcErr').hidden = false; }
   finally { btn.disabled = false; }
 }
@@ -448,7 +460,7 @@ const loadExcel = () => excelLib ||= new Promise((ok, fail) => {
   const s = document.createElement('script'); s.src = 'vendor/exceljs.min.js';
   s.onload = () => ok(window.ExcelJS); s.onerror = fail; document.head.appendChild(s);
 });
-const XL_HEAD = ['מק״ט', 'מחלקה', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה לפני מע״מ', 'יחידות באריזה', 'מוסתר (כן/ריק)', 'תמונה', 'תגית (מבצע/חדש/ריק)'];
+const XL_HEAD = ['מק״ט', 'מחלקה', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה לפני מע״מ', 'יחידות באריזה', 'מוסתר (כן/ריק)', 'תמונה', 'תגית (מבצע/חדש/אזל/ריק)'];
 async function onExport() {
   try {
     const ExcelJS = await loadExcel();
@@ -567,6 +579,7 @@ $('#undoBtn').addEventListener('click', onUndo);
 $('#shareBtn').addEventListener('click', openShare);
 $('#noticeBtn').addEventListener('click', openNotice);
 $('#minSave').addEventListener('click', saveMin);
+$('#delivSave').addEventListener('click', saveDeliv);
 $('#qrBtn').addEventListener('click', () => { $('#qr').hidden = false; });
 $('#qrClose').addEventListener('click', () => { $('#qr').hidden = true; });
 $('#ntcClose').addEventListener('click', () => closeSheet('#ntc'));

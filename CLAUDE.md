@@ -61,6 +61,16 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - Installable app + offline: `sw.js` (network-first for html/js/css/csv, cache-first for images/fonts). **Bump `CACHE` in sw.js** if caching rules change.
 - Admin bulk price update by % (category / department / all) with rounding and a preview, in one commit.
 
+## Ten small helpers (2026-12-18)
+- Tag `אזל` (admin edit sheet, "אזל מהמלאי"): card greyed + "אזל זמנית", add button -> "💬 לשאול מתי יחזור" (wa.me with name+SKU); cannot be added; if already in a saved cart it is flagged and blocks sending until removed. Excel import/export keep it. Sales messages never list it.
+- Personal store link `?s=<biz>&p=<phone>` (button "🔗 קישור אישי" in order.html#customers): read once, prefills py_customer only if empty, URL cleaned. (`?p=SKU` product link still works: only 9+ digit values count as phone.)
+- order.html "ההזמנות שלי": today/week(Sun start)/month tiles (before VAT) + "🏆 הכי מוזמנים" top 10. py_orders now keeps `sub` and `items [[sku,name,qty]]` (only for orders opened from now on).
+- `print.html?d=<dept>` clean A4 catalog (hidden excluded, prints after images load); linked from the catalog footer and the admin send-catalog sheet.
+- Single order: "📦 העברה למחסן/נהג" (wa.me without a number, picking list, no prices) and "💬 הודעה מהירה" (4 ready texts to the customer, with order id).
+- Catalog chip "🔁 המוצרים שלי" from localStorage `py_mine` (SKUs added on every send; seeded from py_last_order).
+- settings.json `delivery` (free text): admin "📢 הודעה ומינימום הזמנה" -> "🚚 חלוקה ומשלוחים"; shown in catalog footer and under the cart totals. saveMin/saveDeliv both keep the other keys.
+- Admin bulk % update already existed; button renamed "💲 עדכון מחירים באחוזים". sw.js CACHE = py-v17 (print.html precached).
+
 ## Product photos (2026-12-17)
 - All photos are cropped tight around the product (square, white padding). Pet photos (tiny in the source PDF) were
   AI-upscaled ×4 with Real-ESRGAN x4plus, max 640px webp; fishing photos use the largest copy found in the source PDF, no AI

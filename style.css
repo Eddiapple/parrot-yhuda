@@ -178,3 +178,15 @@ a.ask{text-decoration:none}a.ask u{text-underline-offset:3px}
 .foot-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .fbtn{height:42px;padding:0 14px;border-radius:21px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
 .fbtn.wa{border-color:var(--wa);color:var(--wa)}
+
+/* out of stock, delivery, my-products */
+.ptag.out{background:#6b7280}
+.card.out .pic img{filter:grayscale(1);opacity:.55}
+.card.out .name,.card.out .price,.card.out .meta{color:var(--mute)}
+a.add.back{display:flex;align-items:center;justify-content:center;background:#fff;border:1.5px solid var(--wa);color:var(--wa);text-decoration:none;font-size:14px}
+.out-note{margin:6px 0 0;font-weight:800;color:#6b7280}
+.line.outline{opacity:.8;background:#f3f4f6;border-radius:10px;padding-inline:8px}
+.out-flag{color:#c62828;font-weight:700}
+.deliv{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:#eaf6fd;color:var(--navy);font-size:14px;line-height:1.5;white-space:pre-line}
+.foot .deliv{margin:0 0 14px}
+.foot .deliv{color:var(--navy)}

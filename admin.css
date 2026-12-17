@@ -98,3 +98,5 @@ a.tbtn{text-decoration:none}
 .qrfull p{font-size:22px;font-weight:800;color:var(--navy);margin:0;line-height:1.4}
 .qrfull .icon-btn{position:absolute;top:14px;left:14px;font-size:24px}
 #ntc h3{color:var(--navy);margin:18px 0 6px}
+
+.ttag.out{background:#6b7280}

@@ -70,6 +70,7 @@ async function loadProducts() {
       pack: Math.max(1, parseInt(r[5], 10) || 1),
       hidden: /^(כן|yes|1|v|x)$/i.test(String(r[6] || '').trim()),
       tag: /מבצע/.test(r[7] || '') ? 'מבצע' : /חדש/.test(r[7] || '') ? 'חדש' : '',
+      out: /אזל/.test(r[7] || ''),   // temporarily out of stock: shown greyed, cannot be ordered
     };
   }).filter((p) => p.sku && p.name && !p.hidden);
   bySku = new Map(products.map((p) => [p.sku, p]));
@@ -80,17 +81,22 @@ async function loadProducts() {
 const PH = 'img/icon-192.png';
 
 const HOT = '⭐ מבצעים וחדשים';
+const MINE = '🔁 המוצרים שלי';
+const mineSet = () => new Set(load('py_mine', []).filter((s) => bySku.has(s)));
 function renderCats() {
   const depts = [...new Set(products.map((p) => p.dept))].filter(Boolean);
   if (!depts.includes(activeDept)) activeDept = depts[0] || '';
   $('#depts').hidden = depts.length < 2;
+  $('#fPrint').href = 'print.html' + (activeDept ? '?d=' + encodeURIComponent(activeDept) : '');
   $('#depts').innerHTML = depts.map((d) =>
     `<button class="dept${d === activeDept ? ' on' : ''}" data-dept="${esc(d)}">${esc(d)}</button>`).join('');
   const hot = products.some((p) => p.tag);
   if (activeCat === HOT && !hot) activeCat = 'הכל';
-  const cats = ['הכל', ...(hot ? [HOT] : []), ...new Set(products.filter((p) => p.dept === activeDept).map((p) => p.cat))];
+  const mine = mineSet().size > 0;
+  if (activeCat === MINE && !mine) activeCat = 'הכל';
+  const cats = ['הכל', ...(hot ? [HOT] : []), ...(mine ? [MINE] : []), ...new Set(products.filter((p) => p.dept === activeDept).map((p) => p.cat))];
   $('#cats').innerHTML = cats.map((c) =>
-    `<button class="chip${c === activeCat ? ' on' : ''}${c === HOT ? ' hot' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+    `<button class="chip${c === activeCat ? ' on' : ''}${c === HOT || c === MINE ? ' hot' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
 }
 
 function stepHTML(p, qty) {
@@ -101,17 +107,20 @@ function stepHTML(p, qty) {
   </div>`;
 }
 
+const askBackLink = (p) => waLink(`שלום, מתי ${prodRef(p)} יחזור למלאי?`);
+const backHTML = (p) => `<a class="add back" href="${esc(askBackLink(p))}" target="_blank" rel="noopener">💬 לשאול מתי יחזור</a>`;
+
 function cardInner(p) {
-  const qty = cart[p.sku] || 0;
+  const qty = p.out ? 0 : (cart[p.sku] || 0);
   return `<div class="pic">${p.img
       ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" decoding="async">`
       : `<img class="ph" src="${PH}" alt="">`}
-      ${qty ? `<span class="badge">${qty}</span>` : ''}${p.tag ? `<span class="ptag${p.tag === 'מבצע' ? ' sale' : ''}">${p.tag}</span>` : ''}</div>
+      ${qty ? `<span class="badge">${qty}</span>` : ''}${p.out ? '<span class="ptag out">אזל זמנית</span>' : p.tag ? `<span class="ptag${p.tag === 'מבצע' ? ' sale' : ''}">${p.tag}</span>` : ''}</div>
     <div class="info">
       <div class="name">${esc(p.name)}</div>
       <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : '&nbsp;'}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
       <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
-      ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
+      ${p.out ? backHTML(p) : qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     </div>`;
 }
 
@@ -126,15 +135,17 @@ function matches(p, words) {
 function renderGrid() {
   const q = query.trim();
   const words = norm(q).split(/\s+/).filter(Boolean);
+  const mine = mineSet();
   const list = products.filter((p) => words.length
     ? matches(p, words)
     : activeCat === HOT ? !!p.tag
+    : activeCat === MINE ? mine.has(p.sku)
     : (p.dept === activeDept && (activeCat === 'הכל' || p.cat === activeCat)));
   let html = ''; let lastCat = null;
   const showTitles = activeCat === 'הכל' && !q;
   for (const p of list) {
     if (showTitles && p.cat !== lastCat) { html += `<h2 class="cat-title">${esc(p.cat)}</h2>`; lastCat = p.cat; }
-    html += `<article class="card${cart[p.sku] ? ' in' : ''}" data-card="${esc(p.sku)}">${cardInner(p)}</article>`;
+    html += `<article class="card${cart[p.sku] && !p.out ? ' in' : ''}${p.out ? ' out' : ''}" data-card="${esc(p.sku)}">${cardInner(p)}</article>`;
   }
   $('#grid').innerHTML = html;
   $('#empty').hidden = list.length > 0;
@@ -146,14 +157,14 @@ function renderGrid() {
 /* ---------- repeat order ---------- */
 function updateReorder() {
   const last = load('py_last_order', null);
-  const ok = last && Object.keys(last.cart || {}).some((s) => bySku.has(s));
+  const ok = last && Object.keys(last.cart || {}).some((s) => bySku.has(s) && !bySku.get(s).out);
   $('#reorderBtn').hidden = !ok || Object.keys(cart).length > 0;
   if (ok) $('#reorderBtn').textContent = `↻ הזמנה חוזרת (${last.date})`;
 }
 function onReorder() {
   const last = load('py_last_order', null); if (!last) return;
   let n = 0;
-  for (const [sku, q] of Object.entries(last.cart)) if (bySku.has(sku) && q > 0) { cart[sku] = q; n++; }
+  for (const [sku, q] of Object.entries(last.cart)) if (bySku.has(sku) && !bySku.get(sku).out && q > 0) { cart[sku] = q; n++; }
   save('py_cart', cart); renderGrid(); updateBar(true);
   toast(n ? `${n} מוצרים מההזמנה הקודמת נוספו. אפשר לשנות כמויות` : 'המוצרים מההזמנה הקודמת כבר לא בקטלוג');
   if (n) { renderSheet(); openSheet('#sheet'); }
@@ -195,13 +206,13 @@ const askPriceHTML = (p) => `<a class="ask" href="${esc(askPriceLink(p))}" targe
 
 function renderZoom() {
   const p = bySku.get(zoomSku); if (!p) return;
-  const qty = cart[p.sku] || 0;
+  const qty = p.out ? 0 : (cart[p.sku] || 0);
   $('#zoomImg').src = p.img || PH;
   $('#zoomImg').alt = p.name;
   $('#zoomInfo').innerHTML = `<div class="name">${esc(p.name)}</div>
     <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : ''}${p.pack > 1 ? `${showSku(p) ? ' · ' : ''}${p.pack} יח׳ באריזה` : ''}</div>
     <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
-    ${qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
+    ${p.out ? `<p class="out-note">אזל זמנית מהמלאי</p>${backHTML(p)}` : qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     <a class="ask-prod" href="${esc(askAboutLink(p))}" target="_blank" rel="noopener">💬 שאלה על המוצר בווטסאפ</a>`;
 }
 function openZoom(sku) { zoomSku = sku; renderZoom(); openSheet('#zoom'); }
@@ -210,14 +221,14 @@ function refreshCard(sku) {
   const el = document.querySelector(`[data-card="${CSS.escape(sku)}"]`);
   if (!el) return;
   el.innerHTML = cardInner(bySku.get(sku));
-  el.classList.toggle('in', !!cart[sku]);
+  el.classList.toggle('in', !!cart[sku] && !bySku.get(sku).out);
 }
 
 /* ---------- cart ---------- */
 function totals() {
   let sub = 0; let units = 0; let lines = 0; let ask = 0;
   for (const [sku, qty] of Object.entries(cart)) {
-    const p = bySku.get(sku); if (!p) continue;
+    const p = bySku.get(sku); if (!p || p.out) continue;
     sub += p.price * qty; units += qty; lines++; if (!hasPrice(p)) ask++;
   }
   sub = round2(sub);
@@ -228,6 +239,7 @@ function totals() {
 function setQty(sku, qty, { bump = false } = {}) {
   const p = bySku.get(sku); if (!p) return;
   qty = Math.max(0, Math.round(Number(qty) || 0));
+  if (p.out && qty > (cart[sku] || 0)) { toast('המוצר אזל זמנית'); return; }
   if (qty) cart[sku] = qty; else delete cart[sku];
   save('py_cart', cart);
   refreshCard(sku);
@@ -239,7 +251,7 @@ function setQty(sku, qty, { bump = false } = {}) {
 function updateBar(bump) {
   const t = totals();
   const bar = $('#cartBar');
-  bar.hidden = t.lines === 0;
+  bar.hidden = !Object.keys(cart).length;
   updateReorder();
   $('#cbCount').textContent = t.lines;
   $('#cbTotal').textContent = nis(t.sub);
@@ -267,10 +279,12 @@ function customer() {
 }
 
 /* ---------- minimum order (settings.json, set by Yehuda) ---------- */
-let MIN = 0;
+let MIN = 0; let DELIV = '';
 const minGap = (t) => (MIN > 0 && t.sub < MIN ? round2(MIN - t.sub) : 0);
 async function loadSettings() {
-  try { const j = await (await fetch('settings.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).json(); MIN = Math.max(0, +j.minOrder || 0); } catch {}
+  try { const j = await (await fetch('settings.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).json(); MIN = Math.max(0, +j.minOrder || 0); DELIV = String(j.delivery || '').trim(); } catch {}
+  const fd = $('#fDeliv'); fd.textContent = DELIV ? '🚚 ' + DELIV : ''; fd.hidden = !DELIV;
+  if (!$('#sheet').hidden) renderSheet();
 }
 
 /* ---------- footer: contact card, share, price list ---------- */
@@ -311,7 +325,13 @@ async function downloadPriceList() {
 
 function renderSheet() {
   const items = Object.entries(cart).map(([sku, qty]) => [bySku.get(sku), qty]).filter(([p]) => p);
-  $('#lines').innerHTML = items.length ? items.map(([p, qty]) => `
+  $('#lines').innerHTML = items.length ? items.map(([p, qty]) => p.out ? `
+    <div class="line outline">
+      <img class="thumb" src="${esc(p.img || PH)}" alt="" loading="lazy">
+      <div><div class="ln-name">${esc(p.name)}</div><div class="ln-sub out-flag">⛔ אזל זמנית, לא ייכלל בהזמנה</div>
+        <button class="link-btn" style="padding:4px 0" data-act="remove" data-sku="${esc(p.sku)}">הסרה</button></div>
+      <div class="ln-right"><span class="ln-total">—</span></div>
+    </div>` : `
     <div class="line">
       <img class="thumb" src="${esc(p.img || PH)}" alt="" loading="lazy">
       <div><div class="ln-name">${esc(p.name)}</div>
@@ -327,8 +347,9 @@ function renderSheet() {
     <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
     <div><span>מע״מ ${Math.round(CONFIG.vat * 100)}%</span><span>${nis(t.vat)}</span></div>
     <div class="grand"><span>סה״כ כולל מע״מ</span><span>${nis(t.total)}</span></div>
+    ${DELIV ? `<p class="deliv">🚚 ${esc(DELIV)}</p>` : ''}
     ${t.ask ? `<p class="ask-note">${t.ask === 1 ? 'מוצר אחד' : t.ask + ' מוצרים'} במחיר לפי הצעה. המחיר יימסר בנפרד.</p>` : ''}` : '';
-  $('#sendBtn').disabled = !items.length;
+  $('#sendBtn').disabled = !items.some(([p]) => !p.out);
 }
 
 function openSheet(id) {
@@ -387,12 +408,15 @@ function onSend() {
     err.textContent = 'נא למלא שם עסק וטלפון'; err.hidden = false;
     (c.biz ? $('#fPhone') : $('#fBiz')).focus(); return;
   }
+  const outs = Object.keys(cart).filter((s) => bySku.get(s)?.out);
+  if (outs.length) { err.textContent = 'יש בהזמנה מוצר שאזל זמנית. נא להסיר אותו ולשלוח שוב'; err.hidden = false; return; }
   save('py_customer', c);
   const gap = minGap(totals());
   if (gap) { err.textContent = `מינימום הזמנה ${nis(MIN)} לפני מע״מ. חסרים עוד ${nis(gap)}`; err.hidden = false; return; }
   const id = orderId(); const o = currentOrder(c, id);
   lastOrder = { c, id, o, text: orderText(c, id, orderUrl(o)) };
   window.open(waLink(lastOrder.text), '_blank');
+  save('py_mine', [...new Set([...load('py_mine', []), ...Object.keys(cart)])]);
   save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
   const t = totals();
   $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ · הזמנה ${id}`;
@@ -416,7 +440,19 @@ async function onShare() {
 }
 
 /* ---------- init ---------- */
+/* ---------- personal store link: ?s=<store>&p=<phone>, read once, then cleaned from the address ---------- */
+function readPersonalLink() {
+  const qs = new URLSearchParams(location.search); const phone = qs.get('p') || '';
+  if (!(qs.has('s') || /^\+?[\d\- ]{9,}$/.test(phone))) return;
+  const isPhone = /^\+?[\d\- ]{9,}$/.test(phone); const cur = load('py_customer', {});
+  if (!cur.biz && !cur.phone) save('py_customer', { ...cur, ...(qs.get('s') ? { biz: qs.get('s').trim() } : {}), ...(isPhone ? { phone: phone.trim() } : {}) });
+  qs.delete('s'); if (isPhone) qs.delete('p');
+  history.replaceState(history.state, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+}
+
 async function init() {
+  readPersonalLink();
+  if (!localStorage.getItem('py_mine')) { const lo = load('py_last_order', null); if (lo?.cart) save('py_mine', Object.keys(lo.cart)); }
   const saved = load('py_customer', {});
   for (const [id, k] of Object.entries(FIELDS)) if (saved[k]) $('#' + id).value = saved[k];
 

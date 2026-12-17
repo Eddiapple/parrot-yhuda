@@ -47,7 +47,7 @@
     <a class="tbtn" id="custBtn" href="order.html#customers" target="_blank">👥 הלקוחות שלי</a>
     <button class="tbtn" id="noticeBtn">📢 הודעה ומינימום הזמנה</button>
     <button class="tbtn" id="qrBtn">📱 QR לקטלוג</button>
-    <button class="tbtn" id="bulkBtn">％ עדכון מחירים</button>
+    <button class="tbtn" id="bulkBtn">💲 עדכון מחירים באחוזים</button>
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
     <button class="tbtn" id="undoBtn">↶ ביטול השינוי האחרון</button>
@@ -98,7 +98,7 @@
       <datalist id="deptList"></datalist><datalist id="catList"></datalist>
       <label>יחידות באריזה (בכמה הכמות עולה בכל לחיצה)<input id="ePack" type="number" inputmode="numeric" min="1" value="1"></label>
       <label>תגית בקטלוג (מושכת את עין הלקוחות)
-        <select id="eTag"><option value="">ללא</option><option value="מבצע">🔥 מבצע</option><option value="חדש">🆕 חדש</option></select>
+        <select id="eTag"><option value="">ללא</option><option value="מבצע">🔥 מבצע</option><option value="חדש">🆕 חדש</option><option value="אזל">⛔ אזל מהמלאי</option></select>
       </label>
       <label class="check"><input id="eHidden" type="checkbox"> להסתיר מהלקוחות (למשל: אזל מהמלאי)</label>
     </div>
@@ -176,6 +176,9 @@
     <label>סכום מינימום לפני מע״מ (ריק = בלי מינימום)<input id="minIn" type="number" inputmode="numeric" min="0" step="50" placeholder="למשל 500"></label>
     <p class="share-note">הלקוח יראה בעגלה "עוד ₪... למינימום", ולא יוכל לשלוח הזמנה קטנה יותר.</p>
     <button class="secondary" id="minSave">שמירת המינימום</button>
+    <h3>🚚 חלוקה ומשלוחים</h3>
+    <label>מתי יוצאות הזמנות (יופיע ללקוחות בעגלה ובתחתית הקטלוג)<textarea id="delivIn" rows="3" maxlength="200" placeholder="למשל: חלוקה בימים א׳ ג׳ ה׳, הזמנה עד 14:00 יוצאת למחרת"></textarea></label>
+    <button class="secondary" id="delivSave">שמירת פרטי החלוקה</button>
   </div>
   <div class="sheet-foot">
     <p class="err" id="ntcErr" hidden></p>
