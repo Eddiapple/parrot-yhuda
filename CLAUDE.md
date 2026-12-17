@@ -38,6 +38,9 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
   AI-upscaled ×4 with Real-ESRGAN x4plus, max 640px webp; fishing photos use the largest copy found in the source PDF, no AI
   (AI smooths net textures). Every photo was reviewed by eye. Weak photos still to retake are listed in `הודעה ליהודה.txt` (not in git).
 
+- 2026-12-17: ~150 products got ChatGPT-cleaned white-background photos (only background and quality changed, each checked against
+  the original; text/parts/count fixes requested when needed). Work files in `_gpt/` (not in git). Rejected or skipped ones are on the retake list.
+
 ## How to talk with the owner
 - Reports in Hebrew, zero technical language, always say exactly what to click to see the change.
 - Repo: github.com/Eddiapple/parrot-yhuda (public: GitHub Pages is free only for public repos).
