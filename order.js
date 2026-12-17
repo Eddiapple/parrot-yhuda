@@ -33,24 +33,54 @@ function upsertOrder(rec) {
   try { localStorage.setItem(OKEY, JSON.stringify(list.slice(0, 200))); } catch {}
 }
 const STATUS = { new: ['חדשה', 's-new'], ok: ['אושרה ללקוח', 's-ok'], sent: ['יצאה 🚚', 's-sent'] };
+const tabs = (on) => `<nav class="otabs"><a href="order.html" class="${on === 'o' ? 'on' : ''}">📦 הזמנות</a><a href="order.html#customers" class="${on === 'c' ? 'on' : ''}">👥 הלקוחות שלי</a></nav>`;
+const CATALOG = location.origin + location.pathname.replace(/order\.html$/, '');
+const DAY = 864e5;
+function showCustomers() {
+  document.title = 'הלקוחות שלי | Parrot Yhuda';
+  $('#oTitle').innerHTML = 'הלקוחות שלי';
+  const by = new Map();
+  for (const o of loadOrders()) {
+    const k = intlPhone(o.phone); if (!k) continue;
+    const c = by.get(k) || { phone: o.phone, biz: o.biz, name: o.name || '', n: 0, sum: 0, last: 0 };
+    c.n++; c.sum += o.total || 0; const t = new Date(o.date).getTime();
+    if (t > c.last) { c.last = t; c.biz = o.biz; if (o.name) c.name = o.name; }
+    by.set(k, c);
+  }
+  const list = [...by.values()].sort((a, b) => b.last - a.last);
+  if (!list.length) { $('#oMain').innerHTML = tabs('c') + '<p class="empty">עוד אין לקוחות.<br>כל חנות שתזמין תופיע כאן אוטומטית.</p>'; return; }
+  const ago = (t) => { const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : `לפני ${d} ימים`; };
+  const msgCat = (c) => `שלום${c.name ? ' ' + c.name : ''}! הקטלוג המעודכן של ${BUSINESS}, להזמנה בכמה לחיצות:\n${CATALOG}`;
+  const msgMiss = (c) => `שלום${c.name ? ' ' + c.name : ''}, מזמן לא שמענו ממך 🙂\nיש לנו מוצרים חדשים ומבצעים. להזמנה מהקטלוג:\n${CATALOG}?c=hot\n${BUSINESS}`;
+  const row = (c) => { const late = Date.now() - c.last > 30 * DAY; const wa = (m) => `https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(m)}`;
+    return `<div class="crow${late ? ' late' : ''}">
+      <div class="cinfo"><b>${esc(c.biz)}</b><small>${c.name ? esc(c.name) + ' · ' : ''}${c.n === 1 ? 'הזמנה אחת' : c.n + ' הזמנות'} · ${nis(c.sum)}</small><small>הזמנה אחרונה: ${ago(c.last)}${late ? ' · <span class="danger">מזמן לא הזמין</span>' : ''}</small></div>
+      <div class="cbtns">
+        ${late ? `<a class="cbtn remind" href="${esc(wa(msgMiss(c)))}" target="_blank">🔔 תזכורת</a>` : `<a class="cbtn" href="${esc(wa(msgCat(c)))}" target="_blank">💬 קטלוג</a>`}
+        <a class="cbtn call" href="tel:${esc(c.phone)}">📞</a>
+      </div></div>`; };
+  const late = list.filter((c) => Date.now() - c.last > 30 * DAY);
+  $('#oMain').innerHTML = tabs('c') + (late.length ? `<p class="chint">🔔 ${late.length === 1 ? 'חנות אחת לא הזמינה' : late.length + ' חנויות לא הזמינו'} יותר מחודש. לחיצה על "תזכורת" שולחת להן הודעה מוכנה.</p>` : '') +
+    `<div class="ollist">${list.map(row).join('')}</div>`;
+}
 function showList() {
   document.title = 'ההזמנות שלי | Parrot Yhuda';
   $('#oTitle').innerHTML = 'ההזמנות שלי';
   const list = loadOrders();
-  if (!list.length) { $('#oMain').innerHTML = '<p class="empty">עוד אין הזמנות.<br>כל הזמנה שנפתחת מהקישור בווטסאפ תישמר כאן.</p>'; return; }
+  if (!list.length) { $('#oMain').innerHTML = tabs('o') + '<p class="empty">עוד אין הזמנות.<br>כל הזמנה שנפתחת מהקישור בווטסאפ תישמר כאן.</p>'; return; }
   const open = list.filter((x) => x.status !== 'sent'); const done = list.filter((x) => x.status === 'sent');
   const row = (x) => `<a class="olrow" href="${esc(x.link)}">
       <div><b>${esc(x.biz)}</b><small>${esc(new Date(x.date).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }))} · ${x.lines} מוצרים · ${nis(x.total)}</small></div>
       <div class="olst"><span class="sbadge ${STATUS[x.status || 'new'][1]}">${STATUS[x.status || 'new'][0]}</span>${x.miss ? `<span class="sbadge s-miss">חסרים ${x.miss}</span>` : ''}${x.picked && x.status !== 'sent' ? `<small>נאספו ${x.picked}/${x.lines}</small>` : ''}</div>
     </a>`;
-  $('#oMain').innerHTML = `<h2 class="olh">בטיפול (${open.length})</h2><div class="ollist">${open.map(row).join('') || '<p class="empty">אין הזמנות פתוחות 👍</p>'}</div>` +
+  $('#oMain').innerHTML = tabs('o') + `<h2 class="olh">בטיפול (${open.length})</h2><div class="ollist">${open.map(row).join('') || '<p class="empty">אין הזמנות פתוחות 👍</p>'}</div>` +
     (done.length ? `<h2 class="olh">יצאו (${done.length})</h2><div class="ollist">${done.slice(0, 50).map(row).join('')}</div>` : '');
 }
 
 let order = null;
 async function start() {
   const code = (location.hash.match(/o=([^&]+)/) || [])[1];
-  if (!code) { showList(); return; }
+  if (!code) { location.hash.includes('customers') ? showCustomers() : showList(); return; }
   try { order = decodeOrder(code); }
   catch { $('#oMsg').textContent = 'הקישור להזמנה לא תקין או לא שלם.'; return; }
   const bySku = new Map();
@@ -96,7 +126,7 @@ async function start() {
   $('#oCall').href = 'tel:' + c.phone;
   $('#oActions').hidden = false;
   const KEYO = code.slice(0, 400);
-  const rec = { key: KEYO, id: o.id, phone: c.phone, biz: c.biz, date: o.date, lines: t.lines, total: t.total, link: location.href };
+  const rec = { key: KEYO, id: o.id, phone: c.phone, name: c.name, biz: c.biz, date: o.date, lines: t.lines, total: t.total, link: location.href };
   if (!loadOrders().some((x) => x.key === KEYO)) rec.status = 'new';
   upsertOrder(rec);
   $('#oList').hidden = false;
@@ -141,4 +171,5 @@ async function start() {
   };
   $('#oPrint').onclick = () => window.print();
 }
+window.addEventListener('hashchange', () => { if (!/o=/.test(location.hash)) start(); });
 start();
