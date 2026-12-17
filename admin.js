@@ -21,6 +21,7 @@ let rows = [];            // [sku, category, name, image, price, pack, hidden]
 let activeDept = ''; let activeCat = 'הכל'; let query = '';
 let editing = null;       // original sku, or null for a new product
 let newPhoto = null;      // Blob of a new photo
+let copyImage = '';       // image file reused when duplicating a product
 let filter = '';          // '', 'noprice', 'hidden', 'nophoto'
 const dirty = new Map();  // sku -> {name, price, pack, shown} edited in the desktop table, not saved yet
 const wide = () => matchMedia('(min-width: 900px)').matches;
@@ -196,16 +197,34 @@ const imgFile = (dt) => [...(dt?.files || [])].find((f) => f.type.startsWith('im
 
 /* ---------- edit ---------- */
 function openEdit(sku) {
-  editing = sku; newPhoto = null;
+  editing = sku; newPhoto = null; copyImage = '';
   const r = sku ? rows.find((x) => x[0] === sku) : ['', (activeDept ? activeDept + ' · ' : '') + (activeCat !== 'הכל' ? activeCat : ''), '', '', '', '1', ''];
   const [d, c] = split(r[1]);
   $('#editTitle').textContent = sku ? 'עריכת מוצר' : 'מוצר חדש';
   $('#eName').value = r[2]; $('#ePrice').value = r[4]; $('#eSku').value = /^X/i.test(r[0]) ? '' : r[0];
   $('#eDept').value = d; $('#eCat').value = c; $('#ePack').value = r[5] || 1; $('#eHidden').checked = isHidden(r);
   $('#ePhoto').src = sku ? imgSrc(r) : 'img/icon-192.png';
-  $('#delBtn').hidden = !sku; $('#shareProdBtn').hidden = !sku; $('#editErr').hidden = true;
+  $('#delBtn').hidden = !sku; $('#shareProdBtn').hidden = !sku; $('#dupBtn').hidden = !sku; $('#editErr').hidden = true;
   fillCats();
   $('#edit').hidden = false; document.body.classList.add('no-scroll');
+}
+// duplicate: same details and photo, new product (for another size / color)
+function onDuplicate() {
+  const r = rows.find((x) => x[0] === editing); if (!r) return;
+  editing = null; copyImage = r[3]; newPhoto = null;
+  $('#editTitle').textContent = 'מוצר חדש (עותק)'; $('#eSku').value = '';
+  $('#delBtn').hidden = true; $('#shareProdBtn').hidden = true; $('#dupBtn').hidden = true;
+  $('#eName').focus(); $('#eName').select();
+  toast('נוצר עותק. משנים שם / מחיר ושומרים');
+}
+// a photo dropped outside a product row starts a new product with that photo
+function newProductWithPhoto(file) { openEdit(null); useEditPhoto(file); toast('מוצר חדש עם התמונה. נשאר למלא שם ומחיר'); }
+function showSaved(sku) {
+  const r = rows.find((x) => x[0] === sku); if (!r) return;
+  [activeDept, activeCat] = split(r[1]); filter = ''; query = ''; $('#q').value = '';
+  render();
+  const el = document.querySelector(`[data-row="${CSS.escape(sku)}"],[data-open="${CSS.escape(sku)}"]`);
+  if (el) { const row = el.closest('.tr') || el; row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 2500); }
 }
 function fillCats() {
   const d = $('#eDept').value.trim();
@@ -223,9 +242,14 @@ async function useEditPhoto(file) {
   catch { toast('לא הצלחתי לקרוא את התמונה'); }
 }
 
-function nextSku(rs) {
-  const nums = rs.map((r) => parseInt(r[0], 10)).filter((n) => !isNaN(n));
-  return String((nums.length ? Math.max(...nums) : 1000) + 1);
+function nextSku(rs, dept) {
+  // next free number in the same department's range (fishing 1xxx, pets 2xxx), else after the highest
+  const num = (list) => list.map((r) => parseInt(r[0], 10)).filter((n) => !isNaN(n));
+  const same = dept ? num(rs.filter((r) => split(r[1])[0] === dept)) : [];
+  const all = new Set(num(rs).map(String));
+  let n = (same.length ? Math.max(...same) : Math.max(1000, ...num(rs))) + 1;
+  while (all.has(String(n))) n++;
+  return String(n);
 }
 
 async function save(op) {
@@ -253,9 +277,9 @@ async function onSave() {
   try {
     const fresh = (await readCSV()).rows;
     const orig = editing;
-    if (!sku) sku = orig && /^X/i.test(orig) ? orig : (orig || nextSku(fresh));
+    if (!sku) sku = orig && /^X/i.test(orig) ? orig : (orig || nextSku(fresh, dept));
     if (sku !== orig && fresh.some((r) => r[0] === sku)) { fail('המק״ט ' + sku + ' כבר קיים'); return; }
-    let image = orig ? (fresh.find((r) => r[0] === orig) || [])[3] || '' : '';
+    let image = orig ? (fresh.find((r) => r[0] === orig) || [])[3] || '' : copyImage;
     if (newPhoto) image = await uploadPhoto(sku, name, newPhoto);
     const price = priceRaw ? String(Math.round(parseFloat(priceRaw) * 100) / 100) : '';
     const row = [sku, dept ? `${dept} · ${cat}` : cat, name, image, price, String(Math.max(1, parseInt($('#ePack').value, 10) || 1)), $('#eHidden').checked ? 'כן' : ''];
@@ -267,7 +291,7 @@ async function onSave() {
       rs.splice(at >= 0 ? at + 1 : rs.length, 0, row);
       return { rows: rs, message: `מוצר חדש: ${name}` };
     });
-    closeEdit(); render(); toast('נשמר ✓ יופיע בקטלוג תוך כ־2 דקות');
+    closeEdit(); showSaved(sku); toast('נשמר ✓ יופיע בקטלוג תוך כ־2 דקות');
   } catch (e) {
     console.error(e); fail(failMsg(e));
   } finally { btn.disabled = false; btn.textContent = 'שמירה'; }
@@ -432,7 +456,7 @@ async function onImportSave() {
     await save((rs) => {
       for (const c of changes) { const i = rs.findIndex((r) => r[0] === c.sku); if (i >= 0) rs[i] = c.row; }
       for (const a of added) {
-        const row = [...a.row]; if (!row[0] || rs.some((r) => r[0] === row[0])) row[0] = nextSku(rs);
+        const row = [...a.row]; if (!row[0] || rs.some((r) => r[0] === row[0])) row[0] = nextSku(rs, split(row[1])[0]);
         let at = -1; rs.forEach((r, k) => { if (r[1] === row[1]) at = k; }); rs.splice(at >= 0 ? at + 1 : rs.length, 0, row);
       }
       return { rows: rs, message: `עדכון מאקסל: ${changes.length} שינויים, ${added.length} חדשים` };
@@ -494,7 +518,7 @@ document.addEventListener('drop', (e) => {
   const f = imgFile(e.dataTransfer); if (!f) return;
   if (!$('#edit').hidden) return useEditPhoto(f);
   const tr = e.target.closest && e.target.closest('[data-row]');
-  if (tr) setRowPhoto(tr.dataset.row, f); else toast('צריך לשחרר את התמונה על שורה של מוצר');
+  if (tr) setRowPhoto(tr.dataset.row, f); else newProductWithPhoto(f);
 });
 document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
 document.addEventListener('keydown', (e) => {
@@ -511,6 +535,7 @@ $('#eGal').addEventListener('change', onPhoto);
 $('#saveBtn').addEventListener('click', onSave);
 $('#delBtn').addEventListener('click', onDelete);
 $('#shareProdBtn').addEventListener('click', onShareProduct);
+$('#dupBtn').addEventListener('click', onDuplicate);
 $('#bulkBtn').addEventListener('click', openBulk);
 $('#bulkClose').addEventListener('click', closeBulk);
 $('#bulkSave').addEventListener('click', onBulkSave);

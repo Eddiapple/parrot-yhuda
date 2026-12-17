@@ -60,7 +60,7 @@
     <button class="primary navy" id="dirtySave">שמירת השינויים</button>
     <button class="link-btn" id="dirtyCancel">ביטול</button>
   </div>
-  <div id="dropHint" class="drophint" hidden>שחררו את התמונה על המוצר הרצוי</div>
+  <div id="dropHint" class="drophint" hidden>שחררו על מוצר כדי להחליף לו תמונה, או במקום ריק כדי ליצור מוצר חדש</div>
 </section>
 
 <!-- edit sheet -->
@@ -97,6 +97,7 @@
   <div class="sheet-foot">
     <p class="err" id="editErr" hidden></p>
     <button class="primary navy" id="saveBtn">שמירה</button>
+    <button class="secondary dup" id="dupBtn">⧉ שכפול: מוצר דומה (מידה / צבע אחר)</button>
     <button class="secondary" id="shareProdBtn">📤 שליחת המוצר ללקוח בווטסאפ</button>
     <button class="link-btn wide danger" id="delBtn">מחיקת המוצר</button>
   </div>
@@ -151,7 +152,9 @@
     <h3>להחליף תמונה</h3>
     <p>גוררים תמונה מהמחשב ומשחררים על המוצר בטבלה. או: לוחצים על המוצר ← <b>מהגלריה</b> / <b>צילום</b> / Ctrl+V.</p>
     <h3>מוצר חדש</h3>
-    <p><b>+ מוצר חדש</b> ← שם, מחיר, קטגוריה, תמונה ← <b>שמירה</b>. המק״ט נקבע לבד.</p>
+    <p><b>+ מוצר חדש</b> ← שם, מחיר, קטגוריה, תמונה ← <b>שמירה</b>. המק״ט נקבע לבד.<br>הכי מהיר: גוררים תמונה מהמחשב למקום ריק במסך, ונפתח מוצר חדש עם התמונה.</p>
+    <h3>אותו מוצר במידה / צבע אחר</h3>
+    <p>פותחים את המוצר הקיים ← <b>שכפול</b> ← משנים שם ומחיר ← <b>שמירה</b>. התמונה והקטגוריה כבר מוכנות.</p>
     <h3>מוצר אזל מהמלאי</h3>
     <p>מורידים את הסימון <b>מוצג</b> בטבלה (או "להסתיר מהלקוחות" בעריכה). המוצר נשאר שמור ולא נמחק, ואפשר להחזיר אותו בלחיצה.</p>
     <h3>להעלות את כל המחירים</h3>
