@@ -395,9 +395,23 @@ async function readNotice() {
   catch (e) { if (e.status === 404) return { sha: null, text: '' }; throw e; }
 }
 async function openNotice() {
-  $('#ntcErr').hidden = true; $('#ntcTxt').value = ''; $('#ntcPrev').hidden = true;
+  $('#ntcErr').hidden = true; $('#ntcTxt').value = ''; $('#ntcPrev').hidden = true; $('#minIn').value = '';
   $('#ntc').hidden = false; document.body.classList.add('no-scroll');
   try { const n = await readNotice(); $('#ntcTxt').value = n.text; ntcPreview(); } catch (e) { console.error(e); }
+  try { const s = await readSettings(); $('#minIn').value = s.data.minOrder || ''; } catch (e) { console.error(e); }
+}
+async function readSettings() {
+  try { const f = await gh(`/contents/settings.json?ref=${BRANCH}&t=${Date.now()}`); return { sha: f.sha, data: JSON.parse(b64ToText(f.content) || '{}') }; }
+  catch (e) { if (e.status === 404) return { sha: null, data: {} }; throw e; }
+}
+async function saveMin() {
+  const v = Math.max(0, Math.round(parseFloat($('#minIn').value) || 0)); const btn = $('#minSave'); btn.disabled = true;
+  try {
+    const s = await readSettings(); const data = { ...s.data, minOrder: v };
+    await putFile('settings.json', new TextEncoder().encode(JSON.stringify(data)), v ? `מינימום הזמנה ₪${v}` : 'ביטול מינימום הזמנה', s.sha);
+    toast(v ? `מינימום הזמנה ₪${v} נשמר ✓` : 'בוטל מינימום ההזמנה ✓');
+  } catch (e) { console.error(e); $('#ntcErr').textContent = failMsg(e); $('#ntcErr').hidden = false; }
+  finally { btn.disabled = false; }
 }
 function ntcPreview() { const t = $('#ntcTxt').value.trim(); $('#ntcPrev').hidden = !t; $('#ntcPrev').textContent = 'כך זה ייראה: 📢 ' + t; }
 async function saveNotice(text) {
@@ -552,6 +566,9 @@ $('#dirtyCancel').addEventListener('click', () => { dirty.clear(); render(); });
 $('#undoBtn').addEventListener('click', onUndo);
 $('#shareBtn').addEventListener('click', openShare);
 $('#noticeBtn').addEventListener('click', openNotice);
+$('#minSave').addEventListener('click', saveMin);
+$('#qrBtn').addEventListener('click', () => { $('#qr').hidden = false; });
+$('#qrClose').addEventListener('click', () => { $('#qr').hidden = true; });
 $('#ntcClose').addEventListener('click', () => closeSheet('#ntc'));
 $('#ntcTxt').addEventListener('input', ntcPreview);
 $('#ntcSave').addEventListener('click', () => { const t = $('#ntcTxt').value.trim(); if (!t) { $('#ntcErr').textContent = 'כתבו הודעה, או לחצו "הסרת ההודעה"'; $('#ntcErr').hidden = false; return; } saveNotice(t); });
@@ -579,7 +596,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help', '#share', '#ntc'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
+  if (e.key === 'Escape') { $('#qr').hidden = true; ['#edit', '#bulk', '#imp', '#help', '#share', '#ntc'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
   if (e.key === 'Enter' && !$('#edit').hidden && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); onSave(); }
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
 });

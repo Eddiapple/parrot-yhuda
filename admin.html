@@ -45,7 +45,8 @@
     <button class="tbtn wa" id="shareBtn">📤 שליחת הקטלוג ללקוחות</button>
     <a class="tbtn" id="ordersBtn" href="order.html" target="_blank">📦 ההזמנות שלי</a>
     <a class="tbtn" id="custBtn" href="order.html#customers" target="_blank">👥 הלקוחות שלי</a>
-    <button class="tbtn" id="noticeBtn">📢 הודעה ללקוחות</button>
+    <button class="tbtn" id="noticeBtn">📢 הודעה ומינימום הזמנה</button>
+    <button class="tbtn" id="qrBtn">📱 QR לקטלוג</button>
     <button class="tbtn" id="bulkBtn">％ עדכון מחירים</button>
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
@@ -164,19 +165,30 @@
 <div id="ntc" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ntcTitle">
   <div class="sheet-head">
     <button class="icon-btn" id="ntcClose" aria-label="סגירה">✕</button>
-    <h2 id="ntcTitle">הודעה ללקוחות</h2>
+    <h2 id="ntcTitle">הודעה ומינימום הזמנה</h2>
     <span style="width:40px"></span>
   </div>
   <div class="sheet-body cust">
     <p class="share-note">שורה אחת שכל הלקוחות יראו בראש הקטלוג. למשל: "סגור בחג, הזמנות יישלחו ביום ראשון" או "משלוחים לצפון בימי שלישי".</p>
     <label>ההודעה<textarea id="ntcTxt" rows="3" maxlength="160" placeholder="כותבים כאן..."></textarea></label>
     <p class="ntc-prev" id="ntcPrev" hidden></p>
+    <h3>מינימום הזמנה</h3>
+    <label>סכום מינימום לפני מע״מ (ריק = בלי מינימום)<input id="minIn" type="number" inputmode="numeric" min="0" step="50" placeholder="למשל 500"></label>
+    <p class="share-note">הלקוח יראה בעגלה "עוד ₪... למינימום", ולא יוכל לשלוח הזמנה קטנה יותר.</p>
+    <button class="secondary" id="minSave">שמירת המינימום</button>
   </div>
   <div class="sheet-foot">
     <p class="err" id="ntcErr" hidden></p>
     <button class="primary navy" id="ntcSave">פרסום ההודעה</button>
     <button class="link-btn wide danger" id="ntcDel">הסרת ההודעה</button>
   </div>
+</div>
+
+<!-- big QR to show a store owner -->
+<div id="qr" class="qrfull" hidden>
+  <button class="icon-btn" id="qrClose" aria-label="סגירה">✕</button>
+  <img src="img/qr.png" alt="QR לקטלוג">
+  <p>סרקו עם המצלמה של הטלפון<br>והקטלוג ייפתח</p>
 </div>
 
 <!-- help -->
@@ -205,6 +217,10 @@
     <p><b>📢 הודעה ללקוחות</b> ← כותבים שורה (חג, ימי משלוח, מבצע) ← <b>פרסום</b>. היא מופיעה בראש הקטלוג עד שמסירים אותה.</p>
     <h3>ההזמנות שלי</h3>
     <p>כל הזמנה שפותחים מהקישור בווטסאפ נשמרת ב-<b>📦 ההזמנות שלי</b> עם מצב: חדשה / אושרה / יצאה. רואים מה עוד פתוח.</p>
+    <h3>מינימום הזמנה</h3>
+    <p><b>📢 הודעה ומינימום הזמנה</b> ← כותבים סכום (למשל 500) ← <b>שמירת המינימום</b>. הלקוחות רואים בעגלה כמה חסר להם. מוחקים את הסכום ושומרים כדי לבטל.</p>
+    <h3>ביקור אצל לקוח</h3>
+    <p><b>📱 QR לקטלוג</b> ← מראים את המסך לבעל החנות, הוא סורק עם המצלמה והקטלוג נפתח לו.</p>
     <h3>הלקוחות שלי</h3>
     <p><b>👥 הלקוחות שלי</b>: כל חנות שהזמינה, כמה הזמינה ומתי לאחרונה. חנות שלא הזמינה יותר מחודש מסומנת באדום, ו<b>🔔 תזכורת</b> שולחת לה הודעה מוכנה עם הקטלוג.</p>
     <h3>להעלות את כל המחירים</h3>

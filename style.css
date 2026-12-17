@@ -165,3 +165,16 @@ a.ask{text-decoration:none}a.ask u{text-underline-offset:3px}
 @media(min-width:1200px){.notice{margin-inline:auto}}
 .notice span{flex:1}
 .notice button{width:28px;height:28px;border-radius:14px;color:var(--navy);flex:none}
+
+/* minimum order bar */
+.minbar{position:relative;background:#fff3c4;border-radius:10px;padding:9px 12px 13px;font-size:14px;color:var(--navy);overflow:hidden;display:block!important}
+.minbar.ok{background:#e8f8ee;color:#1b7a3d}
+.minbar i{position:absolute;bottom:0;right:0;height:5px;background:var(--yellow);border-radius:3px}
+.minbar.ok i{background:var(--wa)}
+/* footer */
+.foot{margin:34px 0 10px;padding:22px 14px;background:#fff;border-radius:16px;text-align:center;box-shadow:0 1px 3px rgba(16,40,80,.06)}
+.foot img{height:48px;width:auto}
+.foot p{margin:4px 0 14px;color:var(--mute);font-size:14px}
+.foot-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.fbtn{height:42px;padding:0 14px;border-radius:21px;border:1.5px solid var(--line);background:#fff;color:var(--navy);font-weight:700;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+.fbtn.wa{border-color:var(--wa);color:var(--wa)}

@@ -92,3 +92,9 @@ main{padding-bottom:calc(110px + var(--safe-b))}
 .ntc-prev{background:#fff3c4;color:var(--navy);font-weight:700;border-radius:12px;padding:9px 12px;margin-top:4px}
 a.tbtn{text-decoration:none}
 @media(min-width:900px){#ntc{inset:30px auto 30px 50%;transform:translateX(-50%);width:520px}}
+
+.qrfull{position:fixed;inset:0;z-index:80;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center}
+.qrfull img{width:min(80vw,70vh);height:auto}
+.qrfull p{font-size:22px;font-weight:800;color:var(--navy);margin:0;line-height:1.4}
+.qrfull .icon-btn{position:absolute;top:14px;left:14px;font-size:24px}
+#ntc h3{color:var(--navy);margin:18px 0 6px}

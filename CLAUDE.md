@@ -44,6 +44,8 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - notice.txt = one-line notice shown at the top of the catalog (admin "📢 הודעה ללקוחות"; customers can dismiss until it changes).
 - order.html with no link = "ההזמנות שלי": every opened order is kept on that device (localStorage py_orders, keyed by the link) with status חדשה / אושרה / יצאה, picked and missing counts.
 - order.html#customers = "הלקוחות שלי", built from saved orders (grouped by phone): orders, total, last order; >30 days = red + "🔔 תזכורת" WhatsApp with ?c=hot link.
+- settings.json {minOrder}: minimum order before VAT (0 = none). Cart shows a progress bar and blocks sending below it. Set in admin "📢 הודעה ומינימום הזמנה".
+- Catalog footer: WhatsApp, call, 💾 save contact (vCard), 📤 share catalog, ⬇ price list xlsx (one sheet per department). Admin "📱 QR לקטלוג" = full-screen img/qr.png for store visits.
 - excel.js = shared Excel builder + encodeOrder/decodeOrder (used by app.js and order.js). onSend must stay synchronous.
 
 ## Selling tools (2026-12-17)

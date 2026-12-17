@@ -266,6 +266,49 @@ function customer() {
   const c = {}; for (const [id, k] of Object.entries(FIELDS)) c[k] = $('#' + id).value.trim(); return c;
 }
 
+/* ---------- minimum order (settings.json, set by Yehuda) ---------- */
+let MIN = 0;
+const minGap = (t) => (MIN > 0 && t.sub < MIN ? round2(MIN - t.sub) : 0);
+async function loadSettings() {
+  try { const j = await (await fetch('settings.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).json(); MIN = Math.max(0, +j.minOrder || 0); } catch {}
+}
+
+/* ---------- footer: contact card, share, price list ---------- */
+function saveContact() {
+  const v = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${CONFIG.business} - סיטונאות`, `ORG:${CONFIG.business}`, `TEL;TYPE=CELL:+${CONFIG.whatsapp}`,
+    `URL:${location.origin + location.pathname}`, 'END:VCARD'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v], { type: 'text/vcard' })); a.download = 'Parrot Yhuda.vcf';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function shareCatalog() {
+  const url = location.origin + location.pathname; const text = `הקטלוג הסיטונאי של ${CONFIG.business}: ציוד לבעלי חיים ולדייג. מזמינים בכמה לחיצות:`;
+  if (navigator.share) { try { await navigator.share({ title: CONFIG.business, text, url }); } catch {} return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
+}
+async function downloadPriceList() {
+  const btn = $('#fPrice'); btn.disabled = true; btn.textContent = 'מכין...';
+  try {
+    const ExcelJS = await loadExcel(); const wb = new ExcelJS.Workbook();
+    const depts = [...new Set(products.map((p) => p.dept))];
+    for (const d of depts) {
+      const ws = wb.addWorksheet(d || 'מוצרים', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 2 }] });
+      ws.columns = [12, 20, 46, 18, 12, 10].map((width) => ({ width }));
+      ws.mergeCells('A1:F1'); ws.getCell('A1').value = `מחירון ${CONFIG.business} · ${d} · ${new Date().toLocaleDateString('he-IL')} · המחירים ליחידה לפני מע״מ`;
+      ws.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FF0A1A6F' } };
+      ws.getRow(2).values = ['מק״ט', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה', 'באריזה', 'תגית'];
+      ws.getRow(2).eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1596DC' } }; });
+      for (const p of products.filter((x) => x.dept === d)) {
+        const r = ws.addRow([showSku(p) ? p.sku : '', p.cat, p.name, hasPrice(p) ? p.price : 'לפי הצעה', p.pack, p.tag]);
+        r.getCell(4).numFmt = '₪#,##0.00';
+      }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()]));
+    a.download = `מחירון ${CONFIG.business} ${new Date().toLocaleDateString('he-IL').replace(/\./g, '-')}.xlsx`;
+    document.body.appendChild(a); a.click(); a.remove(); toast('המחירון ירד ✓');
+  } catch (e) { console.error(e); toast('לא הצלחתי להכין את המחירון'); }
+  finally { btn.disabled = false; btn.textContent = '⬇ מחירון לאקסל'; }
+}
+
 function renderSheet() {
   const items = Object.entries(cart).map(([sku, qty]) => [bySku.get(sku), qty]).filter(([p]) => p);
   $('#lines').innerHTML = items.length ? items.map(([p, qty]) => `
@@ -277,7 +320,9 @@ function renderSheet() {
       <div class="ln-right"><span class="ln-total">${hasPrice(p) ? nis(round2(p.price * qty)) : '—'}</span>${stepHTML(p, qty)}</div>
     </div>`).join('') : '<p class="empty">העגלה ריקה</p>';
   const t = totals();
+  const gap = minGap(t);
   $('#totals').innerHTML = items.length ? `
+    ${MIN > 0 ? `<div class="minbar${gap ? '' : ' ok'}"><span>${gap ? `עוד <b>${nis(gap)}</b> למינימום הזמנה (${nis(MIN)} לפני מע״מ)` : `✓ עברתם את מינימום ההזמנה`}</span><i style="width:${Math.min(100, Math.round(t.sub / MIN * 100))}%"></i></div>` : ''}
     <div><span>סה״כ יחידות</span><span>${t.units.toLocaleString('he-IL')}</span></div>
     <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
     <div><span>מע״מ ${Math.round(CONFIG.vat * 100)}%</span><span>${nis(t.vat)}</span></div>
@@ -343,6 +388,8 @@ function onSend() {
     (c.biz ? $('#fPhone') : $('#fBiz')).focus(); return;
   }
   save('py_customer', c);
+  const gap = minGap(totals());
+  if (gap) { err.textContent = `מינימום הזמנה ${nis(MIN)} לפני מע״מ. חסרים עוד ${nis(gap)}`; err.hidden = false; return; }
   const id = orderId(); const o = currentOrder(c, id);
   lastOrder = { c, id, o, text: orderText(c, id, orderUrl(o)) };
   window.open(waLink(lastOrder.text), '_blank');
@@ -427,7 +474,11 @@ async function init() {
   window.addEventListener('appinstalled', () => { $('#installBtn').hidden = true; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  loadNotice();
+  loadNotice(); loadSettings();
+  $('#fWa').href = waLink('שלום, ');
+  $('#fSave').addEventListener('click', saveContact);
+  $('#fShare').addEventListener('click', shareCatalog);
+  $('#fPrice').addEventListener('click', downloadPriceList);
   try { await loadProducts(); }
   catch { $('#empty').textContent = 'לא ניתן לטעון את הקטלוג. נסו לרענן.'; $('#empty').hidden = false; return; }
   // a link like ?d=דייג opens that department and the store's phone remembers it; ?c=hot opens sales & new
