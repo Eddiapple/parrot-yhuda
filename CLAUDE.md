@@ -33,6 +33,11 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - Installable app + offline: `sw.js` (network-first for html/js/css/csv, cache-first for images/fonts). **Bump `CACHE` in sw.js** if caching rules change.
 - Admin bulk price update by % (category / department / all) with rounding and a preview, in one commit.
 
+## Product photos (2026-12-17)
+- All photos are cropped tight around the product (square, white padding). Pet photos (tiny in the source PDF) were
+  AI-upscaled ×4 with Real-ESRGAN x4plus, max 640px webp; fishing photos use the largest copy found in the source PDF, no AI
+  (AI smooths net textures). Every photo was reviewed by eye. Weak photos still to retake are listed in `הודעה ליהודה.txt` (not in git).
+
 ## How to talk with the owner
 - Reports in Hebrew, zero technical language, always say exactly what to click to see the change.
 - Repo: github.com/Eddiapple/parrot-yhuda (public: GitHub Pages is free only for public repos).
