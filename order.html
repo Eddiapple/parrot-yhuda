@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>הזמנה | Parrot Yhuda</title>
+<meta name="theme-color" content="#0A1A6F">
+<link rel="icon" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="order.css">
+</head>
+<body class="order">
+<header class="top">
+  <div class="top-row">
+    <img class="logo" src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
+    <div class="top-note" id="oTitle">הזמנה</div>
+  </div>
+</header>
+<main id="oMain">
+  <p class="empty" id="oMsg">טוען את ההזמנה...</p>
+</main>
+<div class="oactions" id="oActions" hidden>
+  <button class="primary" id="oConfirm">✓ אישור ללקוח בווטסאפ</button>
+  <div class="orow">
+    <button class="secondary" id="oExcel">⬇ אקסל</button>
+    <a class="secondary" id="oCall" href="#">📞 חיוג</a>
+    <button class="secondary" id="oPrint">🖨 הדפסה</button>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="excel.js" defer></script>
+<script src="order.js" defer></script>
+</body>
+</html>

@@ -277,114 +277,20 @@ function closeSheets() {
   $('#sheet').hidden = true; $('#ready').hidden = true; $('#zoom').hidden = true; document.body.classList.remove('no-scroll');
 }
 
-/* ---------- Excel ---------- */
-let excelLib = null;
-function loadExcel() {
-  return excelLib ||= new Promise((ok, fail) => {
-    const s = document.createElement('script');
-    s.src = 'vendor/exceljs.min.js'; s.onload = () => ok(window.ExcelJS); s.onerror = fail;
-    document.head.appendChild(s);
-  });
-}
-
-async function imageAsPng(url) {
-  // returns {base64, w, h} as PNG (Excel needs png/jpeg); null on failure
-  try {
-    const img = new Image(); img.crossOrigin = 'anonymous'; img.src = url;
-    await img.decode();
-    const S = 120; const r = Math.min(S / img.naturalWidth, S / img.naturalHeight);
-    const w = Math.round(img.naturalWidth * r); const h = Math.round(img.naturalHeight * r);
-    const c = document.createElement('canvas'); c.width = S; c.height = S;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-    g.drawImage(img, (S - w) / 2, (S - h) / 2, w, h);
-    return c.toDataURL('image/png');
-  } catch { return null; }
-}
-
+/* ---------- order (Excel builder lives in excel.js) ---------- */
 function orderId() {
   const d = new Date(); const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getDate())}${p(d.getMonth() + 1)}${String(d.getFullYear()).slice(2)}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-async function buildExcel(c) {
-  const ExcelJS = await loadExcel();
-  const items = Object.entries(cart).map(([sku, qty]) => [bySku.get(sku), qty]).filter(([p]) => p);
-  const t = totals();
-  const id = orderId();
-  const wb = new ExcelJS.Workbook(); wb.creator = CONFIG.business;
-  const ws = wb.addWorksheet('הזמנה', { views: [{ rightToLeft: true, showGridLines: false }],
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  ws.columns = [{ width: 5 }, { width: 14 }, { width: 11 }, { width: 38 }, { width: 12 }, { width: 13 }, { width: 14 }];
-  const BLUE = 'FF1596DC'; const NAVY = 'FF0A1A6F';
-  const thin = { style: 'thin', color: { argb: 'FFD5DCE5' } };
-  const box = { top: thin, bottom: thin, left: thin, right: thin };
-
-  ws.mergeCells('A1:G1');
-  Object.assign(ws.getCell('A1'), { value: `הזמנה חדשה - ${CONFIG.business}` });
-  ws.getCell('A1').font = { bold: true, size: 16, color: { argb: NAVY } };
-  ws.getRow(1).height = 26;
-  const info = [
-    ['מספר הזמנה', id], ['תאריך', new Date().toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })],
-    ['שם העסק', c.biz], ['איש קשר', c.name], ['טלפון', c.phone], ['כתובת', c.addr], ['הערות', c.notes],
-  ].filter(([, v]) => v);
-  let r = 3;
-  for (const [k, v] of info) {
-    ws.getCell(`A${r}`).value = k; ws.mergeCells(`A${r}:B${r}`);
-    ws.getCell(`A${r}`).font = { bold: true };
-    ws.getCell(`C${r}`).value = v; ws.mergeCells(`C${r}:G${r}`);
-    r++;
-  }
-  r++;
-  const head = ['#', 'תמונה', 'מק"ט', 'שם מוצר', 'כמות יחידות', 'מחיר ליחידה', 'סה"כ'];
-  const hr = ws.getRow(r); hr.values = head; hr.height = 22;
-  hr.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BLUE } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center' }; cell.border = box;
-  });
-  const first = r + 1;
-  const imgs = await Promise.all(items.map(([p]) => p.img ? imageAsPng(p.img) : null));
-  items.forEach(([p, qty], i) => {
-    const row = ws.getRow(first + i);
-    const rn = first + i;
-    row.values = hasPrice(p)
-      ? [i + 1, '', showSku(p) ? p.sku : '', p.name, qty, p.price, { formula: `E${rn}*F${rn}`, result: round2(qty * p.price) }]
-      : [i + 1, '', showSku(p) ? p.sku : '', p.name, qty, 'לפי הצעה', 0];
-    row.height = imgs[i] ? 62 : 22;
-    row.eachCell({ includeEmpty: true }, (cell, col) => {
-      cell.border = box;
-      cell.alignment = { vertical: 'middle', horizontal: col === 4 ? 'right' : 'center', wrapText: col === 4 };
-    });
-    row.getCell(6).numFmt = '₪#,##0.00'; row.getCell(7).numFmt = '₪#,##0.00';
-    if (imgs[i]) {
-      const imageId = wb.addImage({ base64: imgs[i], extension: 'png' });
-      ws.addImage(imageId, { tl: { col: 1.15, row: rn - 1 + 0.06 }, ext: { width: 78, height: 78 } });
-    }
-  });
-  const last = first + items.length - 1;
-  let tr = last + 2;
-  const sumRow = (label, formula, result, bold) => {
-    ws.mergeCells(`D${tr}:F${tr}`);
-    const l = ws.getCell(`D${tr}`); l.value = label; l.alignment = { horizontal: 'left' }; l.font = { bold };
-    const v = ws.getCell(`G${tr}`); v.value = { formula, result }; v.numFmt = '₪#,##0.00';
-    v.font = { bold, color: bold ? { argb: NAVY } : undefined, size: bold ? 13 : 11 };
-    v.alignment = { horizontal: 'center' }; tr++;
-  };
-  ws.getCell(`D${tr}`).value = 'סה"כ יחידות'; ws.mergeCells(`D${tr}:F${tr}`);
-  ws.getCell(`D${tr}`).alignment = { horizontal: 'left' };
-  ws.getCell(`G${tr}`).value = { formula: `SUM(E${first}:E${last})`, result: t.units };
-  ws.getCell(`G${tr}`).alignment = { horizontal: 'center' }; tr++;
-  const subR = tr; sumRow('סה"כ לפני מע"מ', `SUM(G${first}:G${last})`, t.sub);
-  const vatR = tr; sumRow(`מע"מ ${Math.round(CONFIG.vat * 100)}%`, `ROUND(G${subR}*${CONFIG.vat},2)`, t.vat);
-  sumRow('סה"כ כולל מע"מ', `G${subR}+G${vatR}`, t.total, true);
-
-  const buf = await wb.xlsx.writeBuffer();
-  const safe = (c.biz || 'לקוח').replace(/[\\/:*?"<>|]/g, '').slice(0, 30);
-  const name = `הזמנה ${safe} ${id}.xlsx`;
-  return { file: new File([buf], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), id };
+function currentOrder(c, id) {
+  const items = Object.entries(cart).map(([sku, qty]) => [bySku.get(sku), qty]).filter(([p]) => p)
+    .map(([p, qty]) => ({ sku: p.sku, name: p.name, img: p.img, qty, price: hasPrice(p) ? p.price : 0, showSku: showSku(p) }));
+  return { id, date: new Date().toISOString(), business: CONFIG.business, vat: CONFIG.vat, c, items };
 }
+const orderUrl = (o) => location.origin + location.pathname.replace(/index\.html$/, '') + 'order.html#o=' + encodeOrder(o);
 
-function orderText(c, id) {
+function orderText(c, id, link) {
   const t = totals();
   const lines = Object.entries(cart).map(([sku, qty]) => {
     const p = bySku.get(sku); if (!p) return '';
@@ -397,6 +303,7 @@ function orderText(c, id) {
     ...lines, '',
     `סה"כ לפני מע"מ: ${nis(t.sub)}`, `מע"מ ${Math.round(CONFIG.vat * 100)}%: ${nis(t.vat)}`,
     `*סה"כ כולל מע"מ: ${nis(t.total)}*`,
+    link ? `\n📋 ההזמנה עם תמונות + קובץ אקסל:\n${link}` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -408,8 +315,9 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600);
 }
 
-let lastOrder = null;
-async function onSend() {
+let lastOrder = null; let excelReady = null;
+function onSend() {
+  // must stay synchronous: WhatsApp has to open straight from the tap
   const c = customer();
   const err = $('#err'); err.hidden = true;
   $('#fBiz').classList.toggle('bad', !c.biz); $('#fPhone').classList.toggle('bad', !c.phone);
@@ -418,38 +326,29 @@ async function onSend() {
     (c.biz ? $('#fPhone') : $('#fBiz')).focus(); return;
   }
   save('py_customer', c);
-  const btn = $('#sendBtn'); btn.disabled = true; const old = btn.innerHTML; btn.textContent = 'מכין את קובץ ההזמנה...';
-  try {
-    const { file, id } = await buildExcel(c);
-    readyFile = file; lastOrder = { c, id };
-    save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
-    const t = totals();
-    $('#readyFile').textContent = file.name;
-    $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ`;
-    const share = canShareFiles(file);
-    $('#shareBtn').textContent = share ? 'שליחת קובץ האקסל בווטסאפ' : 'הורדת הקובץ ופתיחת ווטסאפ';
-    $('#readySteps').innerHTML = share
-      ? '<li>לוחצים על הכפתור הירוק</li><li>בוחרים <b>WhatsApp</b></li><li>בוחרים את <b>Parrot Yhuda</b> ושולחים</li>'
-      : '<li>הקובץ יורד למחשב</li><li>נפתח צ׳אט ווטסאפ עם Parrot Yhuda</li><li>מצרפים את הקובץ (📎) ושולחים</li>';
-    $('#sheet').hidden = true; $('#ready').hidden = false;
-  } catch (e) {
-    console.error(e); err.textContent = 'משהו השתבש. אפשר לשלוח כהודעת טקסט.'; err.hidden = false;
-    window.open(waLink(orderText(c, orderId())), '_blank');
-  } finally { btn.disabled = false; btn.innerHTML = old; }
+  const id = orderId(); const o = currentOrder(c, id);
+  lastOrder = { c, id, o, text: orderText(c, id, orderUrl(o)) };
+  window.open(waLink(lastOrder.text), '_blank');
+  save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
+  const t = totals();
+  $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ · הזמנה ${id}`;
+  $('#sheet').hidden = true; $('#ready').hidden = false;
+  readyFile = null; excelReady = makeOrderXlsx(o).then((f) => (readyFile = f)).catch(() => null); // ready for "also send the Excel file"
 }
 
 async function onShare() {
-  if (!readyFile || !lastOrder) return;
+  if (!lastOrder) return;
+  const f = readyFile || await excelReady; if (!f) { toast('לא הצלחתי להכין את הקובץ'); return; }
   const msg = `הזמנה ${lastOrder.id} מ-${lastOrder.c.biz}`;
-  if (canShareFiles(readyFile)) {
-    try { await navigator.share({ files: [readyFile], text: msg }); }
-    catch (e) { if (e.name !== 'AbortError') toast('השיתוף לא הצליח, אפשר לשלוח כהודעת טקסט'); }
+  if (canShareFiles(f)) {
+    try { await navigator.share({ files: [f], text: msg }); }
+    catch (e) { if (e.name !== 'AbortError') toast('השיתוף לא הצליח'); }
     return;
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(readyFile); a.download = readyFile.name;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  window.open(waLink(msg + ' (קובץ אקסל מצורף)'), '_blank');
+  toast('הקובץ ירד. אפשר לצרף אותו בצ׳אט עם 📎');
 }
 
 /* ---------- init ---------- */
@@ -489,11 +388,11 @@ async function init() {
   });
   $('#sendBtn').addEventListener('click', onSend);
   $('#shareBtn').addEventListener('click', onShare);
-  $('#textBtn').addEventListener('click', () => lastOrder && window.open(waLink(orderText(lastOrder.c, lastOrder.id)), '_blank'));
+  $('#textBtn').addEventListener('click', () => lastOrder && window.open(waLink(lastOrder.text), '_blank'));
   $('#doneBtn').addEventListener('click', () => {
     cart = {}; save('py_cart', cart); readyFile = null; closeSheets();
     if (history.state?.sheet) history.back();
-    renderGrid(); updateBar(); toast('תודה! ההזמנה התקבלה אצלנו בווטסאפ');
+    renderGrid(); updateBar(); toast('תודה! ההזמנה נשלחה ל-Parrot Yhuda');
   });
   window.addEventListener('popstate', closeSheets);
   $('#reorderBtn').addEventListener('click', onReorder);
