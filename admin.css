@@ -76,3 +76,15 @@ main{padding-bottom:calc(110px + var(--safe-b))}
 #dupBtn{margin:0 0 8px;border-color:var(--navy);color:var(--navy)}
 .atable .tr.flash,.arow.flash{animation:flash 1.2s 2}
 @keyframes flash{50%{box-shadow:inset 0 0 0 3px var(--yellow);background:#fff8dc}}
+
+.tbtn.wa{border-color:var(--wa);color:var(--wa)}
+.tbtn.wa:hover{background:#eafaf0}
+.sopts{display:grid;gap:10px}
+.sopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:right;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff}
+.sopt:hover{border-color:var(--wa);background:#f4fcf7}
+.sopt b{font-size:16px;color:var(--navy)}.sopt small{color:var(--mute);font-size:13px}
+.share-note{color:var(--mute);font-size:14px;margin:14px 0}
+.tnamewrap{display:flex;align-items:center;gap:6px}
+.ttag{flex:none;background:var(--blue);color:#fff;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px}
+.ttag.sale{background:#e53935}
+@media(min-width:900px){#share{inset:30px auto 30px 50%;transform:translateX(-50%);width:520px}}

@@ -42,6 +42,7 @@
   </header>
   <div class="atools">
     <button class="tbtn main" id="addBtn">+ מוצר חדש</button>
+    <button class="tbtn wa" id="shareBtn">📤 שליחת הקטלוג ללקוחות</button>
     <button class="tbtn" id="bulkBtn">％ עדכון מחירים</button>
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
@@ -53,6 +54,7 @@
     <button class="chip" data-f="noprice">בלי מחיר <b id="cNoprice"></b></button>
     <button class="chip" data-f="hidden">מוסתרים <b id="cHidden"></b></button>
     <button class="chip" data-f="nophoto">בלי תמונה <b id="cNophoto"></b></button>
+    <button class="chip" data-f="tagged">במבצע / חדש <b id="cTagged"></b></button>
   </div>
   <main><div id="list" class="alist"></div></main>
   <div id="dirty" class="dirty" hidden>
@@ -91,6 +93,9 @@
       </div>
       <datalist id="deptList"></datalist><datalist id="catList"></datalist>
       <label>יחידות באריזה (בכמה הכמות עולה בכל לחיצה)<input id="ePack" type="number" inputmode="numeric" min="1" value="1"></label>
+      <label>תגית בקטלוג (מושכת את עין הלקוחות)
+        <select id="eTag"><option value="">ללא</option><option value="מבצע">🔥 מבצע</option><option value="חדש">🆕 חדש</option></select>
+      </label>
       <label class="check"><input id="eHidden" type="checkbox"> להסתיר מהלקוחות (למשל: אזל מהמלאי)</label>
     </div>
   </div>
@@ -139,6 +144,19 @@
   </div>
 </div>
 
+<!-- send catalog -->
+<div id="share" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="shareClose" aria-label="סגירה">✕</button>
+    <h2 id="shareTitle">שליחת הקטלוג ללקוחות</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body">
+    <p class="share-note">בוחרים מה לשלוח, וווטסאפ נפתח עם הודעה מוכנה. אפשר לשלוח ללקוח אחד, לקבוצה או לרשימת תפוצה.</p>
+    <div id="shareOpts" class="sopts"></div>
+  </div>
+</div>
+
 <!-- help -->
 <div id="help" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="sheet-head">
@@ -157,6 +175,10 @@
     <p>פותחים את המוצר הקיים ← <b>שכפול</b> ← משנים שם ומחיר ← <b>שמירה</b>. התמונה והקטגוריה כבר מוכנות.</p>
     <h3>מוצר אזל מהמלאי</h3>
     <p>מורידים את הסימון <b>מוצג</b> בטבלה (או "להסתיר מהלקוחות" בעריכה). המוצר נשאר שמור ולא נמחק, ואפשר להחזיר אותו בלחיצה.</p>
+    <h3>לקדם מכירות</h3>
+    <p>בעריכת מוצר בוחרים <b>תגית: מבצע / חדש</b>. ללקוחות מופיעה מדבקה על המוצר וכפתור "⭐ מבצעים וחדשים" בראש הקטלוג. אחר כך <b>📤 שליחת הקטלוג</b> ← <b>הודעת מבצעים</b>, וההודעה עם המוצרים והמחירים מוכנה לווטסאפ.</p>
+    <h3>לשלוח קטלוג לחנות דייג / חנות חיות</h3>
+    <p><b>📤 שליחת הקטלוג</b> ← "רק דייג" או "רק בעלי חיים". הקטלוג ייפתח ללקוח ישר במחלקה שלו.</p>
     <h3>להעלות את כל המחירים</h3>
     <p><b>％ עדכון מחירים</b> ← בוחרים קטגוריה / מחלקה / הכל ← אחוז ← <b>עדכון</b>.</p>
     <h3>לעבוד באקסל</h3>

@@ -69,6 +69,7 @@ async function loadProducts() {
       price: parseFloat(String(r[4] || '').replace(/[^\d.]/g, '')) || 0,
       pack: Math.max(1, parseInt(r[5], 10) || 1),
       hidden: /^(כן|yes|1|v|x)$/i.test(String(r[6] || '').trim()),
+      tag: /מבצע/.test(r[7] || '') ? 'מבצע' : /חדש/.test(r[7] || '') ? 'חדש' : '',
     };
   }).filter((p) => p.sku && p.name && !p.hidden);
   bySku = new Map(products.map((p) => [p.sku, p]));
@@ -78,15 +79,18 @@ async function loadProducts() {
 /* ---------- catalog ---------- */
 const PH = 'img/icon-192.png';
 
+const HOT = '⭐ מבצעים וחדשים';
 function renderCats() {
   const depts = [...new Set(products.map((p) => p.dept))].filter(Boolean);
   if (!depts.includes(activeDept)) activeDept = depts[0] || '';
   $('#depts').hidden = depts.length < 2;
   $('#depts').innerHTML = depts.map((d) =>
     `<button class="dept${d === activeDept ? ' on' : ''}" data-dept="${esc(d)}">${esc(d)}</button>`).join('');
-  const cats = ['הכל', ...new Set(products.filter((p) => p.dept === activeDept).map((p) => p.cat))];
+  const hot = products.some((p) => p.tag);
+  if (activeCat === HOT && !hot) activeCat = 'הכל';
+  const cats = ['הכל', ...(hot ? [HOT] : []), ...new Set(products.filter((p) => p.dept === activeDept).map((p) => p.cat))];
   $('#cats').innerHTML = cats.map((c) =>
-    `<button class="chip${c === activeCat ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+    `<button class="chip${c === activeCat ? ' on' : ''}${c === HOT ? ' hot' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
 }
 
 function stepHTML(p, qty) {
@@ -102,7 +106,7 @@ function cardInner(p) {
   return `<div class="pic">${p.img
       ? `<img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" decoding="async">`
       : `<img class="ph" src="${PH}" alt="">`}
-      ${qty ? `<span class="badge">${qty}</span>` : ''}</div>
+      ${qty ? `<span class="badge">${qty}</span>` : ''}${p.tag ? `<span class="ptag${p.tag === 'מבצע' ? ' sale' : ''}">${p.tag}</span>` : ''}</div>
     <div class="info">
       <div class="name">${esc(p.name)}</div>
       <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : '&nbsp;'}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
@@ -124,6 +128,7 @@ function renderGrid() {
   const words = norm(q).split(/\s+/).filter(Boolean);
   const list = products.filter((p) => words.length
     ? matches(p, words)
+    : activeCat === HOT ? !!p.tag
     : (p.dept === activeDept && (activeCat === 'הכל' || p.cat === activeCat)));
   let html = ''; let lastCat = null;
   const showTitles = activeCat === 'הכל' && !q;
@@ -466,7 +471,7 @@ async function init() {
   $('#lines').addEventListener('change', onStepInput);
   $('#depts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dept]'); if (!b) return;
-    activeDept = b.dataset.dept; activeCat = 'הכל'; renderCats(); renderGrid(); window.scrollTo({ top: 0 });
+    activeDept = b.dataset.dept; activeCat = 'הכל'; save('py_dept', activeDept); renderCats(); renderGrid(); window.scrollTo({ top: 0 });
   });
   $('#cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
@@ -507,6 +512,11 @@ async function init() {
 
   try { await loadProducts(); }
   catch { $('#empty').textContent = 'לא ניתן לטעון את הקטלוג. נסו לרענן.'; $('#empty').hidden = false; return; }
+  // a link like ?d=דייג opens that department and the store's phone remembers it; ?c=hot opens sales & new
+  const qs = new URLSearchParams(location.search);
+  if (qs.get('d')) save('py_dept', qs.get('d'));
+  activeDept = load('py_dept', '') || activeDept;
+  if (qs.get('c') === 'hot') activeCat = HOT;
   renderCats(); renderGrid(); updateBar(); openProductLink();
 }
 init();

@@ -8,7 +8,8 @@ const BRANCH = 'main';
 const CSV_PATH = 'products.csv';
 const IMG_DIR = 'img/products/';
 const API = 'https://api.github.com/repos/' + REPO;
-const HEAD = ['מקט', 'קטגוריה', 'שם מוצר', 'תמונה', 'מחיר ליחידה', 'יחידות באריזה', 'מוסתר'];
+const HEAD = ['מקט', 'קטגוריה', 'שם מוצר', 'תמונה', 'מחיר ליחידה', 'יחידות באריזה', 'מוסתר', 'תגית'];
+const tagOf = (v) => (/מבצע/.test(v || '') ? 'מבצע' : /חדש/.test(v || '') ? 'חדש' : '');
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -79,6 +80,7 @@ const FILTERS = {
   noprice: (r) => !r[4],
   hidden: (r) => isHidden(r),
   nophoto: (r) => !r[3],
+  tagged: (r) => !!tagOf(r[7]),
 };
 function visibleRows() {
   const q = query.trim().toLowerCase();
@@ -110,7 +112,7 @@ function render() {
       list.map((r) => { const v = cur(r); return `
       <div class="tr${dirty.has(r[0]) ? ' chg' : ''}${v.shown ? '' : ' off'}" data-row="${esc(r[0])}">
         <button class="timg" data-open="${esc(r[0])}" title="לחיצה לעריכה · אפשר לגרור לכאן תמונה חדשה"><img src="${esc(imgSrc(r))}" alt="" loading="lazy"></button>
-        <input class="tname" data-k="name" value="${esc(v.name)}">
+        <span class="tnamewrap">${tagOf(r[7]) ? `<span class="ttag${tagOf(r[7]) === 'מבצע' ? ' sale' : ''}">${tagOf(r[7])}</span>` : ''}<input class="tname" data-k="name" value="${esc(v.name)}"></span>
         <span class="tmeta">${/^X/i.test(r[0]) ? 'ללא מק״ט' : esc(r[0])}<br><small>${esc(split(r[1])[1])}</small></span>
         <input class="tprice" data-k="price" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(v.price)}" placeholder="לפי הצעה">
         <input class="tpack" data-k="pack" type="number" min="1" inputmode="numeric" value="${esc(v.pack)}">
@@ -198,11 +200,11 @@ const imgFile = (dt) => [...(dt?.files || [])].find((f) => f.type.startsWith('im
 /* ---------- edit ---------- */
 function openEdit(sku) {
   editing = sku; newPhoto = null; copyImage = '';
-  const r = sku ? rows.find((x) => x[0] === sku) : ['', (activeDept ? activeDept + ' · ' : '') + (activeCat !== 'הכל' ? activeCat : ''), '', '', '', '1', ''];
+  const r = sku ? rows.find((x) => x[0] === sku) : ['', (activeDept ? activeDept + ' · ' : '') + (activeCat !== 'הכל' ? activeCat : ''), '', '', '', '1', '', ''];
   const [d, c] = split(r[1]);
   $('#editTitle').textContent = sku ? 'עריכת מוצר' : 'מוצר חדש';
   $('#eName').value = r[2]; $('#ePrice').value = r[4]; $('#eSku').value = /^X/i.test(r[0]) ? '' : r[0];
-  $('#eDept').value = d; $('#eCat').value = c; $('#ePack').value = r[5] || 1; $('#eHidden').checked = isHidden(r);
+  $('#eDept').value = d; $('#eCat').value = c; $('#ePack').value = r[5] || 1; $('#eHidden').checked = isHidden(r); $('#eTag').value = tagOf(r[7]);
   $('#ePhoto').src = sku ? imgSrc(r) : 'img/icon-192.png';
   $('#delBtn').hidden = !sku; $('#shareProdBtn').hidden = !sku; $('#dupBtn').hidden = !sku; $('#editErr').hidden = true;
   fillCats();
@@ -282,7 +284,7 @@ async function onSave() {
     let image = orig ? (fresh.find((r) => r[0] === orig) || [])[3] || '' : copyImage;
     if (newPhoto) image = await uploadPhoto(sku, name, newPhoto);
     const price = priceRaw ? String(Math.round(parseFloat(priceRaw) * 100) / 100) : '';
-    const row = [sku, dept ? `${dept} · ${cat}` : cat, name, image, price, String(Math.max(1, parseInt($('#ePack').value, 10) || 1)), $('#eHidden').checked ? 'כן' : ''];
+    const row = [sku, dept ? `${dept} · ${cat}` : cat, name, image, price, String(Math.max(1, parseInt($('#ePack').value, 10) || 1)), $('#eHidden').checked ? 'כן' : '', $('#eTag').value];
     await save((rs) => {
       const i = orig ? rs.findIndex((r) => r[0] === orig) : -1;
       if (i >= 0) { rs[i] = row; return { rows: rs, message: `עדכון מוצר: ${name}` }; }
@@ -361,6 +363,32 @@ async function onDelete() {
   finally { btn.disabled = false; btn.textContent = 'מחיקת המוצר'; delArmed = 0; }
 }
 
+/* ---------- send the catalog / a sales message to customers ---------- */
+const siteUrl = () => location.origin + location.pathname.replace(/admin\.html$/, '');
+function openShare() {
+  const depts = [...new Set(rows.map((r) => split(r[1])[0]))].filter(Boolean);
+  const hot = rows.filter((r) => tagOf(r[7]) && !isHidden(r));
+  const opts = [{ id: '', label: 'כל הקטלוג', hint: 'לכל לקוח' }, ...depts.map((d) => ({ id: 'd:' + d, label: 'רק ' + d, hint: `נפתח ישר על ${d}, והטלפון של הלקוח זוכר את זה` }))];
+  if (hot.length) opts.push({ id: 'hot', label: `הודעת מבצעים וחדשים (${hot.length} מוצרים)`, hint: 'הודעה מוכנה עם רשימת המוצרים והמחירים' });
+  $('#shareOpts').innerHTML = opts.map((o) => `<button class="sopt" data-s="${esc(o.id)}"><b>${esc(o.label)}</b><small>${esc(o.hint)}</small></button>`).join('');
+  $('#share').hidden = false; document.body.classList.add('no-scroll');
+}
+async function onShareOpt(e) {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  const id = b.dataset.s; let url = siteUrl(); let text;
+  if (id.startsWith('d:')) { const d = id.slice(2); url += '?d=' + encodeURIComponent(d); text = `שלום! זה הקטלוג הסיטונאי של Parrot Yhuda: ציוד ${d}.\nבוחרים מוצרים וכמויות, וההזמנה מגיעה אליי לווטסאפ:`; }
+  else if (id === 'hot') {
+    url += '?c=hot';
+    const hot = rows.filter((r) => tagOf(r[7]) && !isHidden(r));
+    const line = (r) => `• ${r[2]}${r[4] ? ' – ' + nis(r[4]) : ''}`;
+    const sale = hot.filter((r) => tagOf(r[7]) === 'מבצע'); const neu = hot.filter((r) => tagOf(r[7]) === 'חדש');
+    text = 'שלום! עדכון מ-Parrot Yhuda 👇\n' + (sale.length ? '\n🔥 מבצעים:\n' + sale.slice(0, 15).map(line).join('\n') + '\n' : '') +
+      (neu.length ? '\n🆕 חדש במלאי:\n' + neu.slice(0, 15).map(line).join('\n') + '\n' : '') + '\nהמחירים ליחידה, לפני מע״מ. להזמנה מהקטלוג:';
+  } else text = 'שלום! זה הקטלוג הסיטונאי של Parrot Yhuda.\nבוחרים מוצרים וכמויות, וההזמנה מגיעה אליי לווטסאפ:';
+  if (navigator.share && !wide()) { try { await navigator.share({ text: text + '\n' + url }); } catch {} return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
+}
+
 /* ---------- undo the last change ---------- */
 let undoArmed = 0;
 async function onUndo() {
@@ -385,14 +413,14 @@ const loadExcel = () => excelLib ||= new Promise((ok, fail) => {
   const s = document.createElement('script'); s.src = 'vendor/exceljs.min.js';
   s.onload = () => ok(window.ExcelJS); s.onerror = fail; document.head.appendChild(s);
 });
-const XL_HEAD = ['מק״ט', 'מחלקה', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה לפני מע״מ', 'יחידות באריזה', 'מוסתר (כן/ריק)', 'תמונה'];
+const XL_HEAD = ['מק״ט', 'מחלקה', 'קטגוריה', 'שם מוצר', 'מחיר ליחידה לפני מע״מ', 'יחידות באריזה', 'מוסתר (כן/ריק)', 'תמונה', 'תגית (מבצע/חדש/ריק)'];
 async function onExport() {
   try {
     const ExcelJS = await loadExcel();
     const wb = new ExcelJS.Workbook(); const ws = wb.addWorksheet('מוצרים', { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
     ws.columns = [10, 14, 22, 44, 18, 14, 14, 26].map((width) => ({ width }));
     ws.addRow(XL_HEAD).eachCell((c) => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1A6F' } }; });
-    for (const r of rows) { const [d, c] = split(r[1]); ws.addRow([r[0], d, c, r[2], r[4] === '' ? '' : +r[4], +(r[5] || 1), isHidden(r) ? 'כן' : '', r[3]]); }
+    for (const r of rows) { const [d, c] = split(r[1]); ws.addRow([r[0], d, c, r[2], r[4] === '' ? '' : +r[4], +(r[5] || 1), isHidden(r) ? 'כן' : '', r[3], tagOf(r[7])]); }
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = `קטלוג פארוט יהודה ${new Date().toLocaleDateString('he-IL').replace(/\./g, '-')}.xlsx`; a.click();
     toast('הקובץ ירד ✓ משנים בו ושומרים, ואז "עדכון מאקסל"');
@@ -402,17 +430,17 @@ let impPlan = null;
 async function readSheet(file) {
   if (/\.csv$/i.test(file.name)) {
     const rs = parseCSV(await file.text());
-    return rs.map((r) => { const [d, c] = split(r[1]); return { sku: r[0], dept: d, cat: c, name: r[2], price: r[4], pack: r[5], hidden: r[6], image: r[3] }; });
+    return rs.map((r) => { const [d, c] = split(r[1]); return { sku: r[0], dept: d, cat: c, name: r[2], price: r[4], pack: r[5], hidden: r[6], image: r[3], tag: r[7] }; });
   }
   const ExcelJS = await loadExcel(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await file.arrayBuffer());
   const ws = wb.worksheets[0]; const head = ws.getRow(1).values.map((v) => String(v ?? '').trim());
   const col = (re) => head.findIndex((h) => re.test(h));
-  const ix = { sku: col(/מק/), dept: col(/מחלקה/), cat: col(/קטגוריה/), name: col(/שם/), price: col(/מחיר/), pack: col(/באריזה/), hidden: col(/מוסתר/), image: col(/תמונה/) };
+  const ix = { sku: col(/מק/), dept: col(/מחלקה/), cat: col(/קטגוריה/), name: col(/שם/), price: col(/מחיר/), pack: col(/באריזה/), hidden: col(/מוסתר/), image: col(/תמונה/), tag: col(/תגית/) };
   if (ix.name < 0 || ix.price < 0) throw new Error('missing columns');
   const out = [];
   ws.eachRow((row, n) => {
     if (n === 1) return; const v = (i) => { if (i < 0) return ''; let x = row.getCell(i).value; if (x && typeof x === 'object') x = x.result ?? x.text ?? ''; return String(x ?? '').trim(); };
-    const o = {}; for (const k of Object.keys(ix)) o[k] = v(ix[k]);
+    const o = {}; for (const k of Object.keys(ix)) if (ix[k] >= 0 || k !== 'tag') o[k] = v(ix[k]);
     if (o.name) out.push(o);
   });
   return out;
@@ -429,13 +457,13 @@ async function onImportFile(e) {
       const r = it.sku && bySku.get(it.sku);
       if (r) {
         const [d0, c0] = split(r[1]);
-        const nr = [r[0], (it.dept || d0) ? `${it.dept || d0} · ${it.cat || c0}` : (it.cat || c0), it.name, it.image || r[3], price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : ''];
+        const nr = [r[0], (it.dept || d0) ? `${it.dept || d0} · ${it.cat || c0}` : (it.cat || c0), it.name, it.image || r[3], price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : '', 'tag' in it ? tagOf(it.tag) : tagOf(r[7])];
         const diff = []; if (nr[2] !== r[2]) diff.push('שם'); if (nr[4] !== r[4]) diff.push(`מחיר ${r[4] ? nis(r[4]) : '—'} ← ${nr[4] ? nis(nr[4]) : 'לפי הצעה'}`);
-        if (nr[5] !== (r[5] || '1')) diff.push('אריזה'); if (nr[6] !== (isHidden(r) ? 'כן' : '')) diff.push(nr[6] ? 'הוסתר' : 'מוצג'); if (nr[1] !== r[1]) diff.push('קטגוריה'); if (nr[3] !== r[3]) diff.push('תמונה');
+        if (nr[5] !== (r[5] || '1')) diff.push('אריזה'); if (nr[6] !== (isHidden(r) ? 'כן' : '')) diff.push(nr[6] ? 'הוסתר' : 'מוצג'); if (nr[1] !== r[1]) diff.push('קטגוריה'); if (nr[3] !== r[3]) diff.push('תמונה'); if (nr[7] !== tagOf(r[7])) diff.push(nr[7] ? 'תגית ' + nr[7] : 'בלי תגית');
         if (diff.length) changes.push({ sku: r[0], row: nr, name: it.name, diff });
       } else {
         if (!it.cat) { bad.push(it.name + ' (חסרה קטגוריה)'); continue; }
-        added.push({ sku: it.sku, row: [it.sku, it.dept ? `${it.dept} · ${it.cat}` : it.cat, it.name, it.image, price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : ''] });
+        added.push({ sku: it.sku, row: [it.sku, it.dept ? `${it.dept} · ${it.cat}` : it.cat, it.name, it.image, price, String(Math.max(1, parseInt(it.pack, 10) || 1)), /^(כן|yes|1|v|x)$/i.test(it.hidden) ? 'כן' : '', tagOf(it.tag)] });
       }
     }
     impPlan = { changes, added };
@@ -501,6 +529,9 @@ $('#list').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.targe
 $('#dirtySave').addEventListener('click', onDirtySave);
 $('#dirtyCancel').addEventListener('click', () => { dirty.clear(); render(); });
 $('#undoBtn').addEventListener('click', onUndo);
+$('#shareBtn').addEventListener('click', openShare);
+$('#shareOpts').addEventListener('click', onShareOpt);
+$('#shareClose').addEventListener('click', () => closeSheet('#share'));
 $('#xlOut').addEventListener('click', onExport);
 $('#xlIn').addEventListener('change', onImportFile);
 $('#impSave').addEventListener('click', onImportSave);
@@ -522,7 +553,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
+  if (e.key === 'Escape') { ['#edit', '#bulk', '#imp', '#help', '#share'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
   if (e.key === 'Enter' && !$('#edit').hidden && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); onSave(); }
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
 });

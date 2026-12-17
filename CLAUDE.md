@@ -34,6 +34,12 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - Undo: restores products.csv from the previous commit that touched it. Help sheet "? איך עושים". Esc closes; Enter saves; / = search.
 - Tested only against a mocked GitHub API until the real key exists.
 
+## Selling tools (2026-12-17)
+- products.csv column 8 `תגית` = מבצע / חדש (empty = none). Catalog shows a red/blue tag + a "⭐ מבצעים וחדשים" chip (link `?c=hot`).
+- Department links `?d=דייג` / `?d=בעלי חיים`; the customer's phone remembers the department (`py_dept`).
+- Admin "📤 שליחת הקטלוג ללקוחות": whole catalog / per department / ready WhatsApp sales message listing tagged products with prices.
+- Admin: duplicate product, drop a photo on empty space = new product, SKU = next free number in the same department.
+
 ## Simplifiers (2026-12-16)
 - Repeat order: the last sent order is kept on the customer's phone (`py_last_order`) → "↻ הזמנה חוזרת" when the cart is empty.
 - Compact list view (toggle, remembered) for fast ordering. Product link `?p=SKU` opens the right tab and highlights the product;
