@@ -30,10 +30,86 @@ const loadOrders = () => { try { return JSON.parse(localStorage.getItem(OKEY)) |
 function upsertOrder(rec) {
   const list = loadOrders(); const i = list.findIndex((x) => x.key === rec.key);
   if (i >= 0) list[i] = { ...list[i], ...rec }; else list.unshift(rec);
-  try { localStorage.setItem(OKEY, JSON.stringify(list.slice(0, 200))); } catch {}
+  try { localStorage.setItem(OKEY, JSON.stringify(list.slice(0, 500))); } catch {}
+}
+/* customer notes (typed by Yehuda, kept only on this device, keyed by intl phone) */
+const NKEY = 'py_cnotes';
+const loadNotes = () => { try { return JSON.parse(localStorage.getItem(NKEY)) || {}; } catch { return {}; } };
+function setNote(phone, txt) {
+  const n = loadNotes(); const k = intlPhone(phone); txt = String(txt || '').trim();
+  if (txt) n[k] = txt; else delete n[k];
+  try { localStorage.setItem(NKEY, JSON.stringify(n)); } catch {}
+}
+const noteOf = (phone) => loadNotes()[intlPhone(phone)] || '';
+
+/* backup / restore: everything lives only in this device, so one tap saves it to a file (never goes to the repo) */
+const BKEY = 'py_last_backup';
+function buildBackup() {
+  const picks = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('py_pick_')) picks[k] = localStorage.getItem(k); }
+  return { py_backup: 1, date: new Date().toISOString(), orders: loadOrders(), picks, notes: loadNotes() };
+}
+async function doBackup() {
+  const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+  const f = new File([JSON.stringify(buildBackup())], `גיבוי פארוט יהודה ${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}.json`, { type: 'application/json' });
+  if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) {
+    try { await navigator.share({ files: [f], title: 'גיבוי פארוט יהודה' }); }
+    catch (e) { if (e.name === 'AbortError') return; toast('השיתוף לא הצליח'); return; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  try { localStorage.setItem(BKEY, String(Date.now())); } catch {}
+  toast('הגיבוי נשמר ✓');
+}
+const RANK = { new: 0, ok: 1, sent: 2 };
+const jparse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+// merge a backup into this device: adds what is missing, never deletes or overwrites newer local work
+function mergeBackup(d) {
+  const map = new Map(loadOrders().map((x) => [x.key, x])); let added = 0;
+  for (const b of d.orders || []) {
+    if (!b || !b.key) continue; const m = map.get(b.key);
+    if (!m) { map.set(b.key, b); added++; continue; }
+    m.paid = !!(m.paid || b.paid);
+    if (!m.edits && b.edits) Object.assign(m, { edits: b.edits, total: b.total, sub: b.sub, lines: b.lines, items: b.items });
+    if ((RANK[b.status] || 0) > (RANK[m.status] || 0)) m.status = b.status;
+  }
+  try { localStorage.setItem(OKEY, JSON.stringify([...map.values()].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 500))); } catch {}
+  for (const [k, v] of Object.entries(d.picks || {})) {
+    if (!k.startsWith('py_pick_')) continue;
+    const a = jparse(v) || { done: [], miss: [] }; const l = jparse(localStorage.getItem(k));
+    const u = (x, y) => [...new Set([...(x || []), ...(y || [])])];
+    try { localStorage.setItem(k, JSON.stringify(l ? { done: u(l.done, a.done), miss: u(l.miss, a.miss) } : a)); } catch {}
+  }
+  const notes = loadNotes(); for (const [k, v] of Object.entries(d.notes || {})) if (!notes[k] && v) notes[k] = v;
+  try { localStorage.setItem(NKEY, JSON.stringify(notes)); } catch {}
+  return added;
+}
+async function doRestore(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d || !d.py_backup || !Array.isArray(d.orders)) throw new Error('bad');
+    const n = mergeBackup(d); toast(n ? `שוחזרו ${n} הזמנות ✓` : 'הכל כבר היה במכשיר. לא נמחק כלום ✓'); return true;
+  } catch { toast('זה לא קובץ גיבוי של הקטלוג'); return false; }
+}
+function backupBar() {
+  const list = loadOrders(); const last = +localStorage.getItem(BKEY) || 0;
+  const since = last || Math.min(...list.map((x) => new Date(x.date).getTime() || Date.now()));
+  const nag = list.length && Date.now() - since > 30 * DAY;
+  return `${nag ? '<p class="chint bknag">💾 לא גיבית 30 יום. כדאי לגבות את ההזמנות והלקוחות</p>' : ''}
+    <div class="bkbar"><button class="cbtn" id="bkDo">⬇ גיבוי</button><label class="cbtn" for="bkFile">⬆ שחזור</label><input type="file" id="bkFile" accept=".json,application/json" hidden></div>`;
+}
+// puts html in the page and wires the backup buttons and customer notes
+function setMain(html, again) {
+  $('#oMain').innerHTML = html;
+  const b = $('#bkDo'); if (b) b.onclick = doBackup;
+  const f = $('#bkFile'); if (f) f.onchange = async () => { const x = f.files[0]; f.value = ''; if (x && await doRestore(x)) again(); };
+  document.querySelectorAll('[data-nedit]').forEach((bt) => { bt.onclick = () => { const ed = bt.closest('.crow').querySelector('.cned'); ed.hidden = !ed.hidden; if (!ed.hidden) ed.querySelector('textarea').focus(); }; });
+  document.querySelectorAll('[data-nsave]').forEach((bt) => { bt.onclick = () => { setNote(bt.dataset.nsave, bt.closest('.cned').querySelector('textarea').value); toast('ההערה נשמרה ✓'); again(); }; });
 }
 const STATUS = { new: ['חדשה', 's-new'], ok: ['אושרה ללקוח', 's-ok'], sent: ['יצאה 🚚', 's-sent'] };
-const tabs = (on) => `<nav class="otabs"><a href="order.html" class="${on === 'o' ? 'on' : ''}">📦 הזמנות</a><a href="order.html#customers" class="${on === 'c' ? 'on' : ''}">👥 הלקוחות שלי</a></nav>`;
+const tabs0 = (on) => `<nav class="otabs"><a href="order.html" class="${on === 'o' ? 'on' : ''}">📦 הזמנות</a><a href="order.html#customers" class="${on === 'c' ? 'on' : ''}">👥 הלקוחות שלי</a></nav>`;
+const tabs = (on) => tabs0(on) + backupBar();
 const CATALOG = location.origin + location.pathname.replace(/order\.html$/, '');
 const DAY = 864e5;
 function showCustomers() {
@@ -42,28 +118,34 @@ function showCustomers() {
   const by = new Map();
   for (const o of loadOrders()) {
     const k = intlPhone(o.phone); if (!k) continue;
-    const c = by.get(k) || { phone: o.phone, biz: o.biz, name: o.name || '', n: 0, sum: 0, last: 0 };
-    c.n++; c.sum += o.total || 0; const t = new Date(o.date).getTime();
+    const c = by.get(k) || { phone: o.phone, biz: o.biz, name: o.name || '', n: 0, sum: 0, last: 0, bal: 0, unpaid: [] };
+    c.n++; c.sum += o.total || 0; if (!o.paid) { c.bal = r2s(c.bal + (o.total || 0)); c.unpaid.push(o); } const t = new Date(o.date).getTime();
     if (t > c.last) { c.last = t; c.biz = o.biz; if (o.name) c.name = o.name; }
     by.set(k, c);
   }
   const list = [...by.values()].sort((a, b) => b.last - a.last);
-  if (!list.length) { $('#oMain').innerHTML = tabs('c') + '<p class="empty">עוד אין לקוחות.<br>כל חנות שתזמין תופיע כאן אוטומטית.</p>'; return; }
+  if (!list.length) { setMain(tabs('c') + '<p class="empty">עוד אין לקוחות.<br>כל חנות שתזמין תופיע כאן אוטומטית.</p>', showCustomers); return; }
   const ago = (t) => { const d = Math.floor((Date.now() - t) / DAY); return d <= 0 ? 'היום' : d === 1 ? 'אתמול' : `לפני ${d} ימים`; };
   const msgCat = (c) => `שלום${c.name ? ' ' + c.name : ''}! הקטלוג המעודכן של ${BUSINESS}, להזמנה בכמה לחיצות:\n${CATALOG}`;
   const msgMiss = (c) => `שלום${c.name ? ' ' + c.name : ''}, מזמן לא שמענו ממך 🙂\nיש לנו מוצרים חדשים ומבצעים. להזמנה מהקטלוג:\n${CATALOG}?c=hot\n${BUSINESS}`;
   const msgPers = (c) => `שלום${c.name ? ' ' + c.name : ''}! זה הקישור האישי שלך לקטלוג של ${BUSINESS}. הפרטים שלך כבר מולאו, נשאר רק לבחור מוצרים:\n${CATALOG}?s=${encodeURIComponent(c.biz)}&p=${encodeURIComponent(c.phone)}`;
+  const msgPay = (c) => `שלום${c.name ? ' ' + c.name : ''}, תזכורת ידידותית על תשלום פתוח ל-${BUSINESS} 🙏\n` +
+    c.unpaid.slice().reverse().map((o) => `• הזמנה ${o.id} מתאריך ${new Date(o.date).toLocaleDateString('he-IL')} - ${nis(o.total)}`).join('\n') + `\n\nסה"כ לתשלום: ${nis(c.bal)}\nתודה רבה! ${BUSINESS}`;
   const row = (c) => { const late = Date.now() - c.last > 30 * DAY; const wa = (m) => `https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(m)}`;
     return `<div class="crow${late ? ' late' : ''}">
-      <div class="cinfo"><b>${esc(c.biz)}</b><small>${c.name ? esc(c.name) + ' · ' : ''}${c.n === 1 ? 'הזמנה אחת' : c.n + ' הזמנות'} · ${nis(c.sum)}</small><small>הזמנה אחרונה: ${ago(c.last)}${late ? ' · <span class="danger">מזמן לא הזמין</span>' : ''}</small></div>
+      <div class="cinfo"><b>${esc(c.biz)}</b><small>${c.name ? esc(c.name) + ' · ' : ''}${c.n === 1 ? 'הזמנה אחת' : c.n + ' הזמנות'} · ${nis(c.sum)}</small>${c.bal > 0 ? `<small class="danger cbal">יתרה פתוחה ${nis(c.bal)}</small>` : ''}<small>הזמנה אחרונה: ${ago(c.last)}${late ? ' · <span class="danger">מזמן לא הזמין</span>' : ''}</small></div>
+      ${noteOf(c.phone) ? `<p class="cnotetxt">📝 ${esc(noteOf(c.phone))}</p>` : ''}
+      <div class="cned" hidden><textarea rows="2" maxlength="300" placeholder="למשל: משלם בצ'קים, משלוח רק בבוקר">${esc(noteOf(c.phone))}</textarea><button class="cbtn remind" data-nsave="${esc(c.phone)}">שמירה</button></div>
       <div class="cbtns">
+        ${c.bal > 0 ? `<a class="cbtn pay" href="${esc(wa(msgPay(c)))}" target="_blank">💬 תזכורת תשלום</a>` : ''}
+        <button class="cbtn" data-nedit="1">📝 הערה</button>
         ${late ? `<a class="cbtn remind" href="${esc(wa(msgMiss(c)))}" target="_blank">🔔 תזכורת</a>` : `<a class="cbtn" href="${esc(wa(msgCat(c)))}" target="_blank">💬 קטלוג</a>`}
         <a class="cbtn" href="${esc(wa(msgPers(c)))}" target="_blank">🔗 קישור אישי</a>
         <a class="cbtn call" href="tel:${esc(c.phone)}">📞</a>
       </div></div>`; };
   const late = list.filter((c) => Date.now() - c.last > 30 * DAY);
-  $('#oMain').innerHTML = tabs('c') + (late.length ? `<p class="chint">🔔 ${late.length === 1 ? 'חנות אחת לא הזמינה' : late.length + ' חנויות לא הזמינו'} יותר מחודש. לחיצה על "תזכורת" שולחת להן הודעה מוכנה.</p>` : '') +
-    `<div class="ollist">${list.map(row).join('')}</div>`;
+  setMain(tabs('c') + (late.length ? `<p class="chint">🔔 ${late.length === 1 ? 'חנות אחת לא הזמינה' : late.length + ' חנויות לא הזמינו'} יותר מחודש. לחיצה על "תזכורת" שולחת להן הודעה מוכנה.</p>` : '') +
+    `<div class="ollist">${list.map(row).join('')}</div>`, showCustomers);
 }
 const r2s = (n) => Math.round(n * 100) / 100;
 function salesSummary(list) {
@@ -85,14 +167,14 @@ function showList() {
   document.title = 'ההזמנות שלי | Parrot Yhuda';
   $('#oTitle').innerHTML = 'ההזמנות שלי';
   const list = loadOrders();
-  if (!list.length) { $('#oMain').innerHTML = tabs('o') + '<p class="empty">עוד אין הזמנות.<br>כל הזמנה שנפתחת מהקישור בווטסאפ תישמר כאן.</p>'; return; }
+  if (!list.length) { setMain(tabs('o') + '<p class="empty">עוד אין הזמנות.<br>כל הזמנה שנפתחת מהקישור בווטסאפ תישמר כאן.</p>', showList); return; }
   const open = list.filter((x) => x.status !== 'sent'); const done = list.filter((x) => x.status === 'sent');
   const row = (x) => `<a class="olrow" href="${esc(x.link)}">
       <div><b>${esc(x.biz)}</b><small>${esc(new Date(x.date).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }))} · ${x.lines} מוצרים · ${nis(x.total)}</small></div>
-      <div class="olst"><span class="sbadge ${STATUS[x.status || 'new'][1]}">${STATUS[x.status || 'new'][0]}</span>${x.miss ? `<span class="sbadge s-miss">חסרים ${x.miss}</span>` : ''}${x.picked && x.status !== 'sent' ? `<small>נאספו ${x.picked}/${x.lines}</small>` : ''}</div>
+      <div class="olst"><span class="sbadge ${STATUS[x.status || 'new'][1]}">${STATUS[x.status || 'new'][0]}</span><span class="sbadge ${x.paid ? 's-paid' : 's-unpaid'}">${x.paid ? '💰 שולם' : 'לא שולם'}</span>${x.miss ? `<span class="sbadge s-miss">חסרים ${x.miss}</span>` : ''}${x.picked && x.status !== 'sent' ? `<small>נאספו ${x.picked}/${x.lines}</small>` : ''}</div>
     </a>`;
-  $('#oMain').innerHTML = tabs('o') + salesSummary(list) + `<h2 class="olh">בטיפול (${open.length})</h2><div class="ollist">${open.map(row).join('') || '<p class="empty">אין הזמנות פתוחות 👍</p>'}</div>` +
-    (done.length ? `<h2 class="olh">יצאו (${done.length})</h2><div class="ollist">${done.slice(0, 50).map(row).join('')}</div>` : '');
+  setMain(tabs('o') + salesSummary(list) + `<h2 class="olh">בטיפול (${open.length})</h2><div class="ollist">${open.map(row).join('') || '<p class="empty">אין הזמנות פתוחות 👍</p>'}</div>` +
+    (done.length ? `<h2 class="olh">יצאו (${done.length})</h2><div class="ollist">${done.slice(0, 50).map(row).join('')}</div>` : ''), showList);
 }
 
 const QUICK = ['ההזמנה תגיע מחר', 'ההזמנה מוכנה לאיסוף', 'נא לאשר תשלום / העברה', 'יש לנו שאלה על ההזמנה'];
@@ -109,12 +191,20 @@ async function start() {
   } catch {}
   const o = order;
   o.business = BUSINESS; o.vat = VAT;
-  o.items = o.x.map(([sku, qty, price]) => { const p = bySku.get(sku) || {}; return { sku, qty, price, name: p.name || `מוצר ${sku}`, img: p.img || '', showSku: !/^X/i.test(sku) }; });
-  const t = orderTotals(o);
+  const KEYO = code.slice(0, 400);
+  const saved = loadOrders().find((x) => x.key === KEYO) || {};
+  o.items = o.x.map(([sku, qty, price]) => { const p = bySku.get(sku) || {}; return { sku, qty, orig: qty, price, name: p.name || `מוצר ${sku}`, img: p.img || '', showSku: !/^X/i.test(sku) }; });
+  // quantities Yehuda changed earlier are kept with the order
+  for (const it of o.items) if (saved.edits && saved.edits[it.sku] != null) it.qty = Math.max(0, +saved.edits[it.sku] || 0);
+  const act = () => o.items.filter((p) => p.qty > 0);          // lines that still count
+  const view = () => ({ ...o, items: act() });                  // what totals / Excel / messages use
+  const tot = () => orderTotals(view());
+  const lineTotal = (p) => (p.price > 0 ? nis(Math.round(p.qty * p.price * 100) / 100) : '—');
   const when = new Date(o.date).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' });
   document.title = `הזמנה ${o.id} · ${o.c.biz}`;
   $('#oTitle').innerHTML = `הזמנה ${esc(o.id)}<br><small>${esc(when)}</small>`;
   const c = o.c;
+  const note = noteOf(c.phone);
   $('#oMain').innerHTML = `
     <section class="ocust">
       <h1>${esc(c.biz)}</h1>
@@ -122,75 +212,116 @@ async function start() {
       <p>📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></p>
       ${c.addr ? `<p>📍 ${esc(c.addr)}</p>` : ''}
       ${c.notes ? `<p class="onote">📝 ${esc(c.notes)}</p>` : ''}
+      ${note ? `<p class="onote cnote">📝 הערה שלי על הלקוח: ${esc(note)}</p>` : ''}
     </section>
     <div class="oprog" id="oProg"></div>
-    <section class="olines">
-      ${o.items.map((p, i) => `
-        <div class="oline" data-i="${i}">
-          <span class="on">${i + 1}</span>
-          <img src="${esc(p.img || 'img/icon-192.png')}" alt="" loading="lazy">
-          <div><div class="oname">${esc(p.name)}</div><div class="osub">${p.showSku ? 'מק״ט ' + esc(p.sku) + ' · ' : ''}${p.price > 0 ? nis(p.price) + ' ליח׳' : 'מחיר לפי הצעה'}</div></div>
-          <div class="oq"><b>× ${p.qty}</b><span>${p.price > 0 ? nis(Math.round(p.qty * p.price * 100) / 100) : '—'}</span></div>
-          <button class="omiss" data-miss="${i}">חסר</button>
-        </div>`).join('')}
-    </section>
-    <p class="ohint">במחסן: לוחצים על מוצר כשהוא נאסף ✓ · "חסר" אם אין במלאי</p>
-    <section class="totals ototals">
-      <div><span>מוצרים / יחידות</span><span>${t.lines} / ${t.units}</span></div>
-      <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
-      <div><span>מע״מ ${Math.round(VAT * 100)}%</span><span>${nis(t.vat)}</span></div>
-      <div class="grand"><span>סה״כ כולל מע״מ</span><span>${nis(t.total)}</span></div>
-      ${t.ask ? `<p class="ask-note">${t.ask} מוצרים במחיר לפי הצעה (לא כלולים בסכום).</p>` : ''}
-    </section>
+    <section class="olines" id="oLines"></section>
+    <p class="ohint" id="oHint"></p>
+    <section class="totals ototals" id="oTot"></section>
+    <section class="opaid"><button class="paidbtn" id="oPaid"></button><small>לחיצה מחליפה בין "שולם" ל"לא שולם"</small></section>
     <section class="oquick">
+      <button class="secondary wide" id="oEdit">✏️ עדכון כמויות</button>
+      <button class="secondary wide upd" id="oUpd" hidden>📲 שליחת ההזמנה המעודכנת ללקוח</button>
       <button class="secondary wide" id="oWh">📦 העברה למחסן/נהג</button>
       <h3>💬 הודעה מהירה ללקוח</h3>
       <div class="qgrid">${QUICK.map((q, i) => `<button class="qbtn" data-q="${i}">${esc(q)}</button>`).join('')}</div>
     </section>`;
   $('#oCall').href = 'tel:' + c.phone;
   $('#oActions').hidden = false;
-  const KEYO = code.slice(0, 400);
-  const rec = { key: KEYO, id: o.id, phone: c.phone, name: c.name, biz: c.biz, date: o.date, lines: t.lines, total: t.total, sub: t.sub, link: location.href, items: o.items.map((i) => [i.sku, i.name, i.qty]) };
-  if (!loadOrders().some((x) => x.key === KEYO)) rec.status = 'new';
+  let editMode = false;
+  const lineHTML = (p, i) => `
+        <div class="oline${p.qty <= 0 ? ' zero' : ''}" data-i="${i}">
+          <span class="on">${i + 1}</span>
+          <img src="${esc(p.img || 'img/icon-192.png')}" alt="" loading="lazy">
+          <div><div class="oname">${esc(p.name)}</div><div class="osub">${p.showSku ? 'מק״ט ' + esc(p.sku) + ' · ' : ''}${p.price > 0 ? nis(p.price) + ' ליח׳' : 'מחיר לפי הצעה'}${p.qty !== p.orig ? ` · <span class="danger">במקור ${p.orig}</span>` : ''}</div></div>
+          <div class="oq">${editMode ? `<input class="oqin" type="number" min="0" inputmode="numeric" data-qi="${i}" value="${p.qty}" aria-label="כמות">` : `<b>× ${p.qty}</b>`}<span>${lineTotal(p)}</span></div>
+          <button class="omiss" data-miss="${i}">חסר</button>
+        </div>`;
+  const paintLines = () => {
+    $('#oLines').innerHTML = o.items.map(lineHTML).join('');
+    $('#oHint').textContent = editMode ? 'משנים כמות בכל שורה. 0 = מוציאים את המוצר מההזמנה. הסכום מתעדכן מיד.' : 'במחסן: לוחצים על מוצר כשהוא נאסף ✓ · "חסר" אם אין במלאי';
+    $('#oEdit').textContent = editMode ? '✔ סיום עדכון כמויות' : '✏️ עדכון כמויות';
+    paint();
+  };
+  const changed = () => o.items.filter((p) => p.qty !== p.orig);
+  const paintTotals = () => {
+    const t = tot();
+    $('#oTot').innerHTML = `
+      <div><span>מוצרים / יחידות</span><span>${t.lines} / ${t.units}</span></div>
+      <div><span>סה״כ לפני מע״מ</span><span>${nis(t.sub)}</span></div>
+      <div><span>מע״מ ${Math.round(VAT * 100)}%</span><span>${nis(t.vat)}</span></div>
+      <div class="grand"><span>סה״כ כולל מע״מ</span><span>${nis(t.total)}</span></div>
+      ${t.ask ? `<p class="ask-note">${t.ask} מוצרים במחיר לפי הצעה (לא כלולים בסכום).</p>` : ''}`;
+    $('#oUpd').hidden = !changed().length;
+  };
+  // keep the edited quantities and fresh totals with the order on this device
+  const persist2 = () => {
+    const t = tot(); const edits = {}; for (const p of changed()) edits[p.sku] = p.qty;
+    upsertOrder({ key: KEYO, edits, lines: t.lines, total: t.total, sub: t.sub, items: act().map((i) => [i.sku, i.name, i.qty]) });
+  };
+  const t0 = tot();
+  const rec = { key: KEYO, id: o.id, phone: c.phone, name: c.name, biz: c.biz, date: o.date, lines: t0.lines, total: t0.total, sub: t0.sub, link: location.href, items: act().map((i) => [i.sku, i.name, i.qty]) };
+  if (!saved.key) rec.status = 'new';
   upsertOrder(rec);
   $('#oList').hidden = false;
+  // paid / not paid, saved with the order
+  const paintPaid = () => {
+    const paid = !!(loadOrders().find((x) => x.key === KEYO) || {}).paid;
+    const b = $('#oPaid'); b.textContent = paid ? '💰 שולם' : 'לא שולם'; b.classList.toggle('on', paid);
+  };
+  $('#oPaid').onclick = () => { const paid = !(loadOrders().find((x) => x.key === KEYO) || {}).paid; upsertOrder({ key: KEYO, paid }); paintPaid(); toast(paid ? 'סומן כשולם ✓' : 'סומן כלא שולם'); };
+  paintPaid();
   // picking checklist, remembered on this device per order
   const KEY = 'py_pick_' + o.id + '_' + intlPhone(c.phone);
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || { done: [], miss: [] }; } catch { return { done: [], miss: [] }; } })();
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
-  const paint = () => {
+  function paint() {
     document.querySelectorAll('.oline').forEach((el) => {
       const i = +el.dataset.i; el.classList.toggle('done', st.done.includes(i)); el.classList.toggle('miss', st.miss.includes(i));
     });
     const n = o.items.length; const d = st.done.length; const m = st.miss.length;
     upsertOrder({ key: KEYO, picked: d, miss: m });
     $('#oProg').innerHTML = d || m ? `נאספו <b>${d}</b> מתוך ${n}${m ? ` · <span class="danger">חסרים ${m}</span>` : ''}${d + m === n ? ' · <b>מוכן ✓</b>' : ''}` : '';
-  };
+  }
   const toggle = (arr, i) => { const k = st[arr].indexOf(i); if (k >= 0) st[arr].splice(k, 1); else st[arr].push(i); };
-  $('.olines').addEventListener('click', (e) => {
+  $('#oLines').addEventListener('click', (e) => {
+    if (editMode) return;
     const mb = e.target.closest('[data-miss]');
     if (mb) { const i = +mb.dataset.miss; toggle('miss', i); st.done = st.done.filter((x) => x !== i); }
     else { const el = e.target.closest('.oline'); if (!el) return; const i = +el.dataset.i; toggle('done', i); st.miss = st.miss.filter((x) => x !== i); }
     persist(); paint();
   });
-  paint();
+  $('#oLines').addEventListener('input', (e) => {
+    const inp = e.target.closest('[data-qi]'); if (!inp) return;
+    const p = o.items[+inp.dataset.qi]; p.qty = Math.max(0, Math.round(+inp.value || 0));
+    const row = inp.closest('.oline'); row.classList.toggle('zero', p.qty <= 0); row.querySelector('.oq span').textContent = lineTotal(p);
+    row.querySelector('.osub').innerHTML = row.querySelector('.osub').innerHTML.replace(/ · <span class="danger">.*?<\/span>/, '') + (p.qty !== p.orig ? ` · <span class="danger">במקור ${p.orig}</span>` : '');
+    paintTotals(); persist2();
+  });
+  $('#oEdit').onclick = () => { editMode = !editMode; paintLines(); };
+  paintLines(); paintTotals();
   const wa = (msg) => window.open(`https://wa.me/${intlPhone(c.phone)}?text=${encodeURIComponent(msg)}`, '_blank');
   const hi = `שלום${c.name ? ' ' + c.name : ''}`;
+  $('#oUpd').onclick = () => {
+    const t = tot();
+    const lines = changed().map((p) => p.qty > 0 ? `• ${p.name}: ${p.orig} ← ${p.qty}` : `• ${p.name}: הוסר מההזמנה`);
+    wa(`${hi}, עדכנו את הזמנה מס׳ ${o.id}:\n${lines.join('\n')}\n\nסה"כ לפני מע"מ: ${nis(t.sub)}\n*סה"כ כולל מע"מ: ${nis(t.total)}*\nתודה! ${BUSINESS}`);
+  };
   $('#oConfirm').onclick = () => {
     const cur = loadOrders().find((x) => x.key === KEYO);
     if (!cur || cur.status !== 'sent') upsertOrder({ key: KEYO, status: 'ok' });
     const missing = st.miss.map((i) => '• ' + o.items[i].name);
-    wa(`${hi}, קיבלנו את ההזמנה מס׳ ${o.id} (${t.lines} מוצרים). תודה!` +
+    wa(`${hi}, קיבלנו את ההזמנה מס׳ ${o.id} (${tot().lines} מוצרים). תודה!` +
       (missing.length ? `\n\nחסר כרגע במלאי:\n${missing.join('\n')}\nשאר ההזמנה בטיפול.` : '\nנעדכן כשהיא יוצאת אליכם.') + `\n${BUSINESS}`);
   };
-  $('#oWh').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(['*רשימת ליקוט - הזמנה ' + o.id + '*', 'חנות: ' + c.biz, c.addr ? 'כתובת: ' + c.addr : null, 'טלפון: ' + c.phone, c.notes ? 'הערות: ' + c.notes : null, '',
-    ...o.items.map((p) => `• ${p.qty} × ${p.name}${p.showSku ? ` (מק"ט ${p.sku})` : ''}`)].filter((x) => x !== null).join('\n')), '_blank');
+  $('#oWh').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(['*רשימת ליקוט - הזמנה ' + o.id + '*', 'חנות: ' + c.biz, c.addr ? 'כתובת: ' + c.addr : null, 'טלפון: ' + c.phone, c.notes ? 'הערות: ' + c.notes : null, note ? 'הערה על הלקוח: ' + note : null, '',
+    ...act().map((p) => `• ${p.qty} × ${p.name}${p.showSku ? ` (מק"ט ${p.sku})` : ''}`)].filter((x) => x !== null).join('\n')), '_blank');
   document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => wa(`${hi}, לגבי הזמנה מס׳ ${o.id}: ${QUICK[+b.dataset.q]}.\n${BUSINESS}`); });
   $('#oShipped').onclick = () => upsertOrder({ key: KEYO, status: 'sent' }) || wa(`${hi}, ההזמנה מס׳ ${o.id} יצאה אליכם 🚚\nתודה ויום טוב! ${BUSINESS}`);
   $('#oExcel').onclick = async () => {
     const btn = $('#oExcel'); btn.disabled = true; btn.textContent = 'מכין...';
     try {
-      const f = await makeOrderXlsx(o);
+      const f = await makeOrderXlsx(view());
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
       toast('קובץ האקסל ירד ✓');
     } catch { toast('לא הצלחתי להכין את הקובץ'); }

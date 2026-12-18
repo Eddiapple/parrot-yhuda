@@ -34,6 +34,8 @@ function splitCat(v) {
 }
 const showSku = (p) => !/^X/i.test(p.sku);
 const hasPrice = (p) => p.price > 0;
+// price + (when on sale) the old price struck through
+const priceHTML = (p) => `${p.was > p.price && hasPrice(p) ? `<s class="was">${nis(p.was)}</s> ` : ''}${nis(p.price)} <small>ליח׳ + מע״מ</small>`;
 
 /* ---------- CSV ---------- */
 function parseCSV(text) {
@@ -70,6 +72,7 @@ async function loadProducts() {
       pack: Math.max(1, parseInt(r[5], 10) || 1),
       hidden: /^(כן|yes|1|v|x)$/i.test(String(r[6] || '').trim()),
       tag: /מבצע/.test(r[7] || '') ? 'מבצע' : /חדש/.test(r[7] || '') ? 'חדש' : '',
+      was: parseFloat(String(r[8] || '').replace(/[^\d.]/g, '')) || 0,   // optional "price before sale" (column 9)
       out: /אזל/.test(r[7] || ''),   // temporarily out of stock: shown greyed, cannot be ordered
     };
   }).filter((p) => p.sku && p.name && !p.hidden);
@@ -119,7 +122,7 @@ function cardInner(p) {
     <div class="info">
       <div class="name">${esc(p.name)}</div>
       <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : '&nbsp;'}${p.pack > 1 ? ` · ${p.pack} יח׳ באריזה` : ''}</div>
-      <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
+      <div class="price">${hasPrice(p) ? priceHTML(p) : askPriceHTML(p)}</div>
       ${p.out ? backHTML(p) : qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     </div>`;
 }
@@ -161,13 +164,46 @@ function updateReorder() {
   $('#reorderBtn').hidden = !ok || Object.keys(cart).length > 0;
   if (ok) $('#reorderBtn').textContent = `↻ הזמנה חוזרת (${last.date})`;
 }
-function onReorder() {
-  const last = load('py_last_order', null); if (!last) return;
-  let n = 0;
-  for (const [sku, q] of Object.entries(last.cart)) if (bySku.has(sku) && !bySku.get(sku).out && q > 0) { cart[sku] = q; n++; }
+// fills the cart from a saved order, skipping products that are hidden / gone / out of stock
+function reorderFrom(saved) {
+  let n = 0; let skipped = 0;
+  for (const [sku, q] of Object.entries(saved.cart || {})) {
+    if (bySku.has(sku) && !bySku.get(sku).out && q > 0) { cart[sku] = q; n++; } else skipped++;
+  }
   save('py_cart', cart); renderGrid(); updateBar(true);
-  toast(n ? `${n} מוצרים מההזמנה הקודמת נוספו. אפשר לשנות כמויות` : 'המוצרים מההזמנה הקודמת כבר לא בקטלוג');
+  toast(n ? `${n} מוצרים מההזמנה הקודמת נוספו${skipped ? ` (${skipped} לא זמינים, דולגו)` : ''}. אפשר לשנות כמויות` : 'המוצרים מההזמנה הקודמת כבר לא בקטלוג');
   if (n) { renderSheet(); openSheet('#sheet'); }
+}
+function onReorder() { const last = load('py_last_order', null); if (last) reorderFrom(last); }
+
+/* ---------- my past orders (sent from this device): last 5, each with "order again" ---------- */
+const loadHistory = () => load('py_history', []);
+function renderHistory() {
+  const h = loadHistory().slice(0, 5); const box = $('#history');
+  box.hidden = !h.length; if (!h.length) return;
+  box.innerHTML = `<summary>📋 ההזמנות האחרונות שלי (${h.length})</summary>` + h.map((o, i) => `
+    <div class="hrow"><span><b>${esc(new Date(o.date).toLocaleDateString('he-IL'))}</b> · ${o.lines} מוצרים · ${nis(o.total)}</span>
+      <button class="hbtn" data-hist="${i}">🔁 להזמין שוב</button></div>`).join('');
+}
+
+/* ---------- quick add by SKU: lines like "1205 10" or "1205x10" ---------- */
+function onQuickAdd() {
+  const ta = $('#qaText'); const bad = []; let added = 0;
+  for (const raw of ta.value.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = line.match(/^(.+?)\s*[xX×*]\s*(\d+)$/) || line.match(/^(\S+)\s+(\d+)$/) || line.match(/^(\S+)$/);
+    const sku = m ? m[1].trim() : line; const p = bySku.get(sku);
+    if (!p) { bad.push(`${sku} (לא קיים)`); continue; }
+    if (p.out) { bad.push(`${sku} (אזל)`); continue; }
+    const q = m && m[2] ? parseInt(m[2], 10) : p.pack;
+    if (!(q > 0)) continue;
+    cart[sku] = (cart[sku] || 0) + q; added++;
+  }
+  save('py_cart', cart); renderGrid(); updateBar(true); renderSheet();
+  const r = $('#qaMsg'); r.hidden = false;
+  r.textContent = `${added ? `נוספו ${added} מוצרים. ` : ''}${bad.length ? `לא נוספו: ${bad.join(', ')}` : ''}`.trim() || 'לא נמצאו שורות להוספה';
+  r.classList.toggle('bad', !!bad.length);
+  ta.value = bad.length ? bad.map((b) => b.split(' ')[0]).join('\n') : '';
 }
 
 /* ---------- notice from Yehuda (notice.txt, edited in the management screen) ---------- */
@@ -211,7 +247,7 @@ function renderZoom() {
   $('#zoomImg').alt = p.name;
   $('#zoomInfo').innerHTML = `<div class="name">${esc(p.name)}</div>
     <div class="meta">${showSku(p) ? `מק״ט ${esc(p.sku)}` : ''}${p.pack > 1 ? `${showSku(p) ? ' · ' : ''}${p.pack} יח׳ באריזה` : ''}</div>
-    <div class="price">${hasPrice(p) ? `${nis(p.price)} <small>ליח׳ + מע״מ</small>` : askPriceHTML(p)}</div>
+    <div class="price">${hasPrice(p) ? priceHTML(p) : askPriceHTML(p)}</div>
     ${p.out ? `<p class="out-note">אזל זמנית מהמלאי</p>${backHTML(p)}` : qty ? stepHTML(p, qty) : `<button class="add" data-act="add" data-sku="${esc(p.sku)}">הוספה להזמנה${p.pack > 1 ? ` (${p.pack} יח׳)` : ''}</button>`}
     <a class="ask-prod" href="${esc(askAboutLink(p))}" target="_blank" rel="noopener">💬 שאלה על המוצר בווטסאפ</a>`;
 }
@@ -419,6 +455,8 @@ function onSend() {
   save('py_mine', [...new Set([...load('py_mine', []), ...Object.keys(cart)])]);
   save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
   const t = totals();
+  save('py_history', [{ id, date: new Date().toISOString(), cart: { ...cart }, lines: t.lines, units: t.units, total: t.total }, ...loadHistory()].slice(0, 20));
+  renderHistory();
   $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ · הזמנה ${id}`;
   $('#sheet').hidden = true; $('#ready').hidden = false;
   readyFile = null; excelReady = makeOrderXlsx(o).then((f) => (readyFile = f)).catch(() => null); // ready for "also send the Excel file"
@@ -496,6 +534,9 @@ async function init() {
   });
   window.addEventListener('popstate', closeSheets);
   $('#reorderBtn').addEventListener('click', onReorder);
+  $('#history').addEventListener('click', (e) => { const b = e.target.closest('[data-hist]'); if (b) reorderFrom(loadHistory()[+b.dataset.hist]); });
+  $('#qaBtn').addEventListener('click', onQuickAdd);
+  $('#qaOpen').addEventListener('click', () => { $('#quick').open = true; renderSheet(); openSheet('#sheet'); loadExcel().catch(() => {}); });
   $('#askBtn').href = waLink('שלום, יש לי שאלה:\n');
   $('#vGrid').addEventListener('click', () => setView('grid'));
   $('#vList').addEventListener('click', () => setView('list'));
@@ -522,7 +563,7 @@ async function init() {
   if (qs.get('d')) save('py_dept', qs.get('d'));
   activeDept = load('py_dept', '') || activeDept;
   if (qs.get('c') === 'hot') activeCat = HOT;
-  renderCats(); renderGrid(); updateBar(); openProductLink();
+  renderCats(); renderGrid(); updateBar(); renderHistory(); openProductLink();
 }
 init();
 

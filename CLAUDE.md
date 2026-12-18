@@ -69,7 +69,15 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - Single order: "📦 העברה למחסן/נהג" (wa.me without a number, picking list, no prices) and "💬 הודעה מהירה" (4 ready texts to the customer, with order id).
 - Catalog chip "🔁 המוצרים שלי" from localStorage `py_mine` (SKUs added on every send; seeded from py_last_order).
 - settings.json `delivery` (free text): admin "📢 הודעה ומינימום הזמנה" -> "🚚 חלוקה ומשלוחים"; shown in catalog footer and under the cart totals. saveMin/saveDeliv both keep the other keys.
-- Admin bulk % update already existed; button renamed "💲 עדכון מחירים באחוזים". sw.js CACHE = py-v17 (print.html precached).
+- Admin bulk % update already existed; button renamed "💲 עדכון מחירים באחוזים". sw.js CACHE = py-v18 (print.html precached).
+
+## Eight more helpers (2026-12-18)
+- products.csv column 9 `מחיר קודם` (optional, last; old 7/8-column CSVs still work). Catalog shows it struck through when > price. Admin: edit sheet + desktop table "מחיר לפני מבצע", Excel export/import keep it.
+- order.html single order: "💰 שולם / לא שולם" (py_orders `paid`), "✏️ עדכון כמויות" (py_orders `edits {sku:qty}`; totals, record and Excel use them; 0 = removed) + "שליחת ההזמנה המעודכנת ללקוח" wa.me.
+- "ההזמנות שלי": paid mark per order. "הלקוחות שלי": "יתרה פתוחה", "💬 תזכורת תשלום", "📝 הערה" (localStorage `py_cnotes`, keyed by intl phone, also shown on the single order).
+- Backup (⬇ גיבוי / ⬆ שחזור) on both lists: JSON of py_orders + py_pick_* + notes, Web Share when available, restore only merges; `py_last_backup` drives the "לא גיבית 30 יום" nag. Stays on the device, never in the repo.
+- Catalog: "⚡ הזמנה לפי מק״ט" (toolbar, opens the cart sheet quick-add), `py_history` (last sent orders, "🔁 להזמין שוב" via shared `reorderFrom`, also used by #reorderBtn).
+- "+ קרטון" not built: +/− and the add button already move by the pack size.
 
 ## Product photos (2026-12-17)
 - All photos are cropped tight around the product (square, white padding). Pet photos (tiny in the source PDF) were

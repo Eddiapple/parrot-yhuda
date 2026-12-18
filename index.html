@@ -42,6 +42,7 @@
 <main>
   <div class="tools">
     <button class="tool-btn" id="reorderBtn" hidden>↻ הזמנה חוזרת</button>
+    <button class="tool-btn" id="qaOpen">⚡ הזמנה לפי מק״ט</button>
     <button class="tool-btn" id="installBtn" hidden>📲 התקנה כאפליקציה</button>
     <a class="tool-btn wa" id="askBtn" href="#" target="_blank" rel="noopener">💬 לשאול אותנו</a>
     <span class="spacer"></span>
@@ -50,6 +51,7 @@
       <button id="vList" aria-label="תצוגת רשימה"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zm0 6h18v4H3zm0 6h18v4H3z"/></svg></button>
     </div>
   </div>
+  <details id="history" class="history" hidden></details>
   <div id="grid" class="grid" aria-live="polite"></div>
   <p id="empty" class="empty" hidden>לא נמצאו מוצרים</p>
   <footer class="foot">
@@ -81,6 +83,12 @@
     <button class="link-btn" id="clearCart">ניקוי</button>
   </div>
   <div class="sheet-body">
+    <details class="quick" id="quick">
+      <summary>⚡ הזמנה מהירה לפי מק״ט</summary>
+      <textarea id="qaText" rows="3" placeholder="מק״ט וכמות בכל שורה, למשל:&#10;1205 10&#10;1310x6"></textarea>
+      <button class="secondary" id="qaBtn" type="button">הוספה</button>
+      <p class="qa-msg" id="qaMsg" hidden></p>
+    </details>
     <section id="lines" class="lines"></section>
     <section class="totals" id="totals"></section>
     <section class="cust">
