@@ -54,6 +54,7 @@
     <button class="tbtn" id="bulkBtn">💲 עדכון מחירים באחוזים</button>
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
+    <button class="tbtn" id="suppBtn">📋 מה להזמין מהספק</button>
     <button class="tbtn" id="undoBtn">↶ ביטול השינוי האחרון</button>
   </div>
   <div class="aflt" id="flt">
@@ -154,6 +155,18 @@
 </div>
 
 <!-- send catalog -->
+<div id="supp" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="suppTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="suppClose" aria-label="סגירה">✕</button>
+    <h2 id="suppTitle">מה להזמין מהספק</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body">
+    <p class="share-note">כל המוצרים שמסומנים "אזל". כותבים כמה להזמין, ולוחצים שליחה: ווטסאפ נפתח עם הרשימה, ובוחרים את הספק.</p>
+    <div id="suppList"></div>
+  </div>
+  <div class="sheet-foot"><button class="primary" id="suppSend">📋 שליחת הרשימה בווטסאפ</button></div>
+</div>
 <div id="share" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shareTitle">
   <div class="sheet-head">
     <button class="icon-btn" id="shareClose" aria-label="סגירה">✕</button>

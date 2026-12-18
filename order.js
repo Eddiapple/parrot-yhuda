@@ -92,17 +92,59 @@ async function doRestore(file) {
     const n = mergeBackup(d); toast(n ? `שוחזרו ${n} הזמנות ✓` : 'הכל כבר היה במכשיר. לא נמחק כלום ✓'); return true;
   } catch { toast('זה לא קובץ גיבוי של הקטלוג'); return false; }
 }
-function backupBar() {
+/* monthly report for the accountant: one xlsx, one row per order of the chosen month + totals row */
+const monthOpts = () => {
+  const now = new Date(); let h = '';
+  for (let i = -1; i < 12; i++) {
+    const dd = new Date(now.getFullYear(), now.getMonth() - 1 - i, 1);
+    const v = dd.getFullYear() + '-' + String(dd.getMonth() + 1).padStart(2, '0');
+    h += `<option value="${v}"${i === 0 ? ' selected' : ''}>${String(dd.getMonth() + 1).padStart(2, '0')}/${dd.getFullYear()}${i === 0 ? ' (חודש שעבר)' : ''}</option>`; }
+  return h;
+};
+async function doReport(ym) {
+  const [Y, M] = ym.split('-').map(Number);
+  const rows = loadOrders().filter((x) => { const d = new Date(x.date); return d.getFullYear() === Y && d.getMonth() + 1 === M; }).sort((a, b) => new Date(a.date) - new Date(b.date));
+  if (!rows.length) { toast('אין הזמנות בחודש הזה'); return; }
+  const btn = $('#rpDo'); btn.disabled = true;
+  try {
+    const ExcelJS = await loadExcel();
+    const wb = new ExcelJS.Workbook(); wb.creator = BUSINESS;
+    const ws = wb.addWorksheet(`${String(M).padStart(2, '0')}-${Y}`, { views: [{ rightToLeft: true, state: 'frozen', ySplit: 1 }] });
+    ws.columns = [{ header: 'מס׳ הזמנה', width: 16 }, { header: 'תאריך', width: 12 }, { header: 'חנות', width: 26 }, { header: 'טלפון', width: 15 },
+      { header: 'לפני מע״מ', width: 14 }, { header: 'מע״מ', width: 12 }, { header: 'סה״כ כולל מע״מ', width: 16 }, { header: 'שולם', width: 8 }];
+    ws.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    ws.getRow(1).eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A1A6F' } }; c.alignment = { horizontal: 'center' }; });
+    let S = 0; let V = 0; let T = 0;
+    for (const x of rows) {
+      const total = r2s(x.total || 0); const sub = x.sub != null ? r2s(x.sub) : r2s(total / (1 + VAT)); const vat = r2s(total - sub);
+      S += sub; V += vat; T += total;
+      ws.addRow([x.id, new Date(x.date).toLocaleDateString('he-IL'), x.biz, x.phone, sub, vat, total, x.paid ? 'כן' : 'לא']);
+    }
+    const tr = ws.addRow(['סה״כ', '', `${rows.length} הזמנות`, '', r2s(S), r2s(V), r2s(T), '']); tr.font = { bold: true };
+    ws.eachRow((r, n) => { if (n > 1) for (const k of [5, 6, 7]) r.getCell(k).numFmt = '#,##0.00'; });
+    const buf = await wb.xlsx.writeBuffer();
+    const f = new File([buf], `דוח הזמנות ${Y}-${String(M).padStart(2, '0')}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name === 'AbortError') return; toast('השיתוף לא הצליח'); return; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    toast('הדוח נשמר ✓');
+  } catch { toast('לא הצלחתי להכין את הדוח'); } finally { btn.disabled = false; }
+}
+function backupBar(withReport) {
   const list = loadOrders(); const last = +localStorage.getItem(BKEY) || 0;
   const since = last || Math.min(...list.map((x) => new Date(x.date).getTime() || Date.now()));
   const nag = list.length && Date.now() - since > 30 * DAY;
   return `${nag ? '<p class="chint bknag">💾 לא גיבית 30 יום. כדאי לגבות את ההזמנות והלקוחות</p>' : ''}
-    <details class="bkmore"${nag ? ' open' : ''}><summary>⋯ עוד: גיבוי ושחזור</summary><div class="bkbar"><button class="cbtn" id="bkDo">⬇ גיבוי</button><label class="cbtn" for="bkFile">⬆ שחזור</label><input type="file" id="bkFile" accept=".json,application/json" hidden></div></details>`;
+    <details class="bkmore"${nag ? ' open' : ''}><summary>⋯ עוד: גיבוי ושחזור</summary><div class="bkbar"><button class="cbtn" id="bkDo">⬇ גיבוי</button><label class="cbtn" for="bkFile">⬆ שחזור</label><input type="file" id="bkFile" accept=".json,application/json" hidden></div>${withReport ? `<div class="bkbar rpbar"><select id="rpMonth" aria-label="חודש">${monthOpts()}</select><button class="cbtn" id="rpDo">📊 דוח חודשי לרואה חשבון</button></div>` : ''}</details>`;
 }
 // puts html in the page and wires the backup buttons and customer notes
 function setMain(html, again) {
   $('#oMain').innerHTML = html;
   const b = $('#bkDo'); if (b) b.onclick = doBackup;
+  const rp = $('#rpDo'); if (rp) rp.onclick = () => doReport($('#rpMonth').value);
   const f = $('#bkFile'); if (f) f.onchange = async () => { const x = f.files[0]; f.value = ''; if (x && await doRestore(x)) again(); };
   document.querySelectorAll('[data-cmore]').forEach((bt) => { bt.onclick = () => { const x = bt.closest('.crow').querySelector('.cxtra'); x.hidden = !x.hidden; }; });
   document.querySelectorAll('[data-nedit]').forEach((bt) => { bt.onclick = () => { const ed = bt.closest('.crow').querySelector('.cned'); ed.hidden = !ed.hidden; if (!ed.hidden) ed.querySelector('textarea').focus(); }; });
@@ -110,7 +152,7 @@ function setMain(html, again) {
 }
 const STATUS = { new: ['חדשה', 's-new'], ok: ['אושרה ללקוח', 's-ok'], sent: ['יצאה 🚚', 's-sent'] };
 const tabs0 = (on) => `<nav class="otabs"><a href="order.html" class="${on === 'o' ? 'on' : ''}">📦 הזמנות</a><a href="order.html#customers" class="${on === 'c' ? 'on' : ''}">👥 הלקוחות שלי</a></nav>`;
-const tabs = (on) => tabs0(on) + '<a class="guidelink" href="guide.html">📖 איך משתמשים? מדריך קצר</a>' + backupBar();
+const tabs = (on) => tabs0(on) + '<a class="guidelink" href="guide.html">📖 איך משתמשים? מדריך קצר</a>' + backupBar(on === 'o');
 const CATALOG = location.origin + location.pathname.replace(/order\.html$/, '');
 const DAY = 864e5;
 function showCustomers() {
@@ -143,7 +185,7 @@ function showCustomers() {
         <a class="cbtn call" href="tel:${esc(c.phone)}">📞</a>
         <button class="cbtn" data-cmore="1" aria-label="עוד">⋯</button>
       </div>
-      <div class="cxtra" hidden><button class="cbtn" data-nedit="1">📝 הערה</button><a class="cbtn" href="${esc(wa(msgPers(c)))}" target="_blank">🔗 קישור אישי לחנות</a></div></div>`; };
+      <div class="cxtra" hidden><button class="cbtn" data-nedit="1">📝 הערה</button><a class="cbtn" href="${esc(wa(msgPers(c)))}" target="_blank">🔗 קישור אישי לחנות</a><a class="cbtn" data-po="1" href="${esc(`${CATALOG}?po=1&s=${encodeURIComponent(c.biz)}&p=${encodeURIComponent(c.phone)}&n=${encodeURIComponent(c.name || '')}`)}" target="_blank">☎️ הזמנה טלפונית</a></div></div>`; };
   const late = list.filter((c) => Date.now() - c.last > 30 * DAY);
   setMain(tabs('c') + (late.length ? `<p class="chint">🔔 ${late.length === 1 ? 'חנות אחת לא הזמינה' : late.length + ' חנויות לא הזמינו'} יותר מחודש. לחיצה על "תזכורת" שולחת להן הודעה מוכנה.</p>` : '') +
     `<div class="ollist">${list.map(row).join('')}</div>`, showCustomers);
@@ -227,6 +269,8 @@ async function start() {
         <button class="secondary wide" id="oWh">📦 העברה למחסן/נהג</button>
         <button class="secondary wide" id="oExcel">⬇ הורדת אקסל</button>
         <button class="secondary wide" id="oPrint">🖨 הדפסה</button>
+        <button class="secondary wide" id="oDn">🧾 תעודת משלוח</button>
+        <label class="dnopt"><input type="checkbox" id="dnPrices"> להדפיס עם מחירים וסכומים</label>
         <h3>💬 הודעה מהירה ללקוח</h3>
         <div class="qgrid">${QUICK.map((q, i) => `<button class="qbtn" data-q="${i}">${esc(q)}</button>`).join('')}</div>
       </details>
@@ -333,6 +377,23 @@ async function start() {
     finally { btn.disabled = false; btn.textContent = '⬇ הורדת אקסל'; }
   };
   $('#oPrint').onclick = () => window.print();
+  // delivery note: a clean A4 page built on demand (current quantities, zeros skipped), shown only when printing it
+  $('#oDn').onclick = () => {
+    const withP = $('#dnPrices').checked; const t = tot(); const day = new Date(o.date).toLocaleDateString('he-IL');
+    let el = document.getElementById('dnote'); if (!el) { el = document.createElement('section'); el.id = 'dnote'; el.className = 'dnote'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="dn-head"><img src="img/logo.png" alt="" width="120"><div><h1>תעודת משלוח</h1><p><b>${esc(BUSINESS)}</b> · טלפון 050-4858559</p></div>
+        <div class="dn-meta"><p>מס׳ תעודה: <b>${esc(o.id)}</b></p><p>תאריך: <b>${esc(day)}</b></p></div></div>
+      <div class="dn-to"><b>לכבוד: ${esc(c.biz)}</b>${c.addr ? `<span>כתובת: ${esc(c.addr)}</span>` : ''}<span>טלפון: ${esc(c.phone)}</span></div>
+      <table><thead><tr><th>מק״ט</th><th>שם המוצר</th><th>כמות</th>${withP ? '<th>מחיר ליח׳</th><th>סה״כ</th>' : ''}</tr></thead><tbody>
+      ${act().map((p) => `<tr><td>${p.showSku ? esc(p.sku) : ''}</td><td>${esc(p.name)}</td><td>${p.qty}</td>${withP ? `<td>${p.price > 0 ? nis(p.price) : '—'}</td><td>${lineTotal(p)}</td>` : ''}</tr>`).join('')}
+      </tbody></table>
+      ${withP ? `<table class="dn-tot"><tr><td>סה״כ לפני מע״מ</td><td>${nis(t.sub)}</td></tr><tr><td>מע״מ ${Math.round(VAT * 100)}%</td><td>${nis(t.vat)}</td></tr><tr class="g"><td>סה״כ כולל מע״מ</td><td>${nis(t.total)}</td></tr></table>` : ''}
+      <div class="dn-sign">שם המקבל / חתימה: ______________________________</div>`;
+    document.body.classList.add('dn-print');
+    const done = () => document.body.classList.remove('dn-print');
+    window.addEventListener('afterprint', done, { once: true });
+    window.print(); setTimeout(done, 1500);
+  };
   $('#oMoreBtn').onclick = () => { const d = $('#oMoreBox'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 }
 window.addEventListener('hashchange', () => { if (!/o=/.test(location.hash)) start(); });

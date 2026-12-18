@@ -596,6 +596,18 @@ $('#xlOut').addEventListener('click', onExport);
 $('#xlIn').addEventListener('change', onImportFile);
 $('#impSave').addEventListener('click', onImportSave);
 $('#impClose').addEventListener('click', () => closeSheet('#imp'));
+/* supplier list: every product tagged אזל, with a quantity to fill, sent as text (no number: Yehuda picks the supplier) */
+$('#suppBtn').addEventListener('click', () => {
+  const outs = rows.filter((r) => tagOf(r[7]) === 'אזל');
+  $('#suppList').innerHTML = outs.length ? outs.map((r) => `<div class="supprow" data-sku="${esc(r[0])}"><span><b>${esc(r[2])}</b><small>מק״ט ${esc(r[0])}</small></span><input type="number" min="0" inputmode="numeric" placeholder="כמות" aria-label="כמות"></div>`).join('')
+    : '<p class="empty">אין כרגע מוצרים שמסומנים "אזל" 👍</p>';
+  $('#suppSend').disabled = !outs.length; $('#supp').hidden = false; document.body.classList.add('no-scroll');
+});
+$('#suppClose').addEventListener('click', () => closeSheet('#supp'));
+$('#suppSend').addEventListener('click', () => {
+  const ls = [...document.querySelectorAll('#suppList .supprow')].map((d) => { const q = d.querySelector('input').value.trim(); return `• ${d.querySelector('b').textContent} (מק"ט ${d.dataset.sku})${q ? ' × ' + q : ''}`; });
+  window.open('https://wa.me/?text=' + encodeURIComponent('שלום, אני צריך להזמין:\n' + ls.join('\n') + '\nתודה!'), '_blank');
+});
 $('#moreTools').addEventListener('click', () => { const m = $('#amore'); m.hidden = !m.hidden; $('#moreTools').setAttribute('aria-expanded', String(!m.hidden)); });
 $('#helpBtn').addEventListener('click', () => { $('#help').hidden = false; document.body.classList.add('no-scroll'); });
 $('#helpClose').addEventListener('click', () => closeSheet('#help'));

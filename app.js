@@ -18,14 +18,33 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 let products = [];          // {sku, cat, name, img, price, pack}
 let bySku = new Map();
+/* Phone-order mode ("מצב יהודה"): only entered from Yehuda's link ?po=1&s=&p=&n= (order.html > הלקוחות שלי > ⋯ > ☎️).
+   It lives in sessionStorage (this tab only) and keeps the cart / customer / history in separate py_po_* keys,
+   so the device's own py_customer, py_cart etc. are never touched. A store visiting normally never gets it. */
+const PO_KEYS = ['py_cart', 'py_customer', 'py_mine', 'py_last_order', 'py_history'];
+const PO = (() => {
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (qs.get('po') === '1' && (qs.get('s') || qs.get('p'))) {
+      const m = { s: (qs.get('s') || '').trim(), p: (qs.get('p') || '').trim(), n: (qs.get('n') || '').trim() };
+      sessionStorage.setItem('py_po', JSON.stringify(m));
+      for (const k of PO_KEYS) localStorage.removeItem('py_po_' + k.slice(3));
+      localStorage.setItem('py_po_customer', JSON.stringify({ biz: m.s, name: m.n, phone: m.p }));
+      for (const k of ['po', 's', 'p', 'n']) qs.delete(k);
+      history.replaceState(history.state, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash);
+    }
+    return JSON.parse(sessionStorage.getItem('py_po') || 'null');
+  } catch { return null; }
+})();
+const rk = (k) => (PO && PO_KEYS.includes(k) ? 'py_po_' + k.slice(3) : k);
 let cart = load('py_cart', {});   // sku -> units
 let activeCat = 'הכל';
 let activeDept = '';
 let query = '';
 let readyFile = null;       // prepared File for sharing
 
-function load(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
-function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function load(k, d) { try { return JSON.parse(localStorage.getItem(rk(k))) ?? d; } catch { return d; } }
+function save(k, v) { try { localStorage.setItem(rk(k), JSON.stringify(v)); } catch {} }
 
 /* category column: "מחלקה · קטגוריה" */
 function splitCat(v) {
@@ -127,17 +146,38 @@ function cardInner(p) {
     </div>`;
 }
 
-/* search ignores quotes/dashes and Hebrew final letters; every word must match */
+/* Forgiving search: no niqqud/punctuation, final letters unified, light plural/prefix stripping, a few domain synonyms.
+   Every query word must match some product word (prefix match); SKU digits still match as before. */
 const FINALS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
-const norm = (s) => String(s).toLowerCase().replace(/["'״׳`\-]/g, '').replace(/[ךםןףץ]/g, (c) => FINALS[c]);
+const norm = (s) => String(s).toLowerCase().replace(/[\u0591-\u05C7]/g, '').replace(/["'״׳`\-]/g, '')
+  .replace(/[.,;:!?()\[\]{}\/\\_·•|+*=~<>״]/g, ' ').replace(/[ךםןףץ]/g, (c) => FINALS[c]);
+function stem(w) {                                   // w is already normalized (final letters unified)
+  if (w.length > 3 && 'הולבש'.includes(w[0])) w = w.slice(1);
+  const t = w.replace(/(ימ|ות|ה)$/, ''); return t.length >= 2 ? t : w;
+}
+const SYN_GROUPS = [
+  ['חכה', 'חכות', 'מוט', 'מוטות'], ['כלוב', 'כלובים'], ['אוכל', 'מזון'], ['דג', 'דגים'],
+  ['פיתיון', 'פתיון', 'פיתיונות', 'פתיונות'], ['כלב', 'כלבים'], ['חתול', 'חתולים'], ['תוכי', 'תוכים', 'ציפור', 'ציפורים'],
+];
+const SYN = new Map();
+SYN_GROUPS.forEach((g, i) => g.forEach((w) => { SYN.set(norm(w), i); SYN.set(stem(norm(w)), i); }));
+const variants = (w) => [...new Set([w, stem(w)])];
+function wordAlts(w) {                                 // a query word -> everything it may match (itself, stem, synonyms)
+  const g = SYN.get(w) ?? SYN.get(stem(w));
+  return g == null ? variants(w) : [...new Set(SYN_GROUPS[g].flatMap((x) => variants(norm(x))).concat(variants(w)))];
+}
+const searchWords = (q) => norm(q).split(/\s+/).filter(Boolean).map((w) => ({ raw: w, alts: wordAlts(w) }));
 function matches(p, words) {
-  const hay = norm(p.name + ' ' + p.cat + (showSku(p) ? ' ' + p.sku : ''));
-  return words.every((w) => hay.includes(w));
+  const text = norm(p.name + ' ' + p.cat);
+  const toks = text.split(/\s+/).filter(Boolean).flatMap(variants);
+  const sku = showSku(p) ? norm(p.sku) : '';
+  return words.every((w) => (sku && sku.includes(w.raw)) || (w.raw.length >= 3 && text.includes(w.raw))
+    || w.alts.some((a) => toks.some((t) => t.startsWith(a))));
 }
 
 function renderGrid() {
   const q = query.trim();
-  const words = norm(q).split(/\s+/).filter(Boolean);
+  const words = searchWords(q);
   const mine = mineSet();
   const list = products.filter((p) => words.length
     ? matches(p, words)
@@ -153,7 +193,7 @@ function renderGrid() {
   $('#grid').innerHTML = html;
   $('#empty').hidden = list.length > 0;
   if (!list.length) $('#empty').innerHTML = q
-    ? `לא מצאנו "${esc(q)}"<br><a class="ask-wa" href="${waLink('שלום, אני מחפש/ת: ' + q)}" target="_blank" rel="noopener">לשאול אותנו בווטסאפ</a>`
+    ? `לא מצאנו — <a class="ask-wa" href="${waLink('שלום, אני מחפש/ת: ' + q)}" target="_blank" rel="noopener">💬 לשאול את יהודה</a>`
     : 'לא נמצאו מוצרים';
 }
 
@@ -446,6 +486,7 @@ function onSend() {
   }
   const outs = Object.keys(cart).filter((s) => bySku.get(s)?.out);
   if (outs.length) { err.textContent = 'יש בהזמנה מוצר שאזל זמנית. נא להסיר אותו ולשלוח שוב'; err.hidden = false; return; }
+  if (PO) { sendPhoneOrder(c); return; }
   save('py_customer', c);
   const gap = minGap(totals());
   if (gap) { err.textContent = `מינימום הזמנה ${nis(MIN)} לפני מע״מ. חסרים עוד ${nis(gap)}`; err.hidden = false; return; }
@@ -460,6 +501,28 @@ function onSend() {
   $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ · הזמנה ${id}`;
   $('#sheet').hidden = true; $('#ready').hidden = false;
   readyFile = null; excelReady = makeOrderXlsx(o).then((f) => (readyFile = f)).catch(() => null); // ready for "also send the Excel file"
+}
+
+/* phone order: wa.me to the CUSTOMER with the order + link, and the order is recorded in Yehuda's py_orders (same shape order.js writes) */
+function sendPhoneOrder(c) {
+  const id = orderId(); const o = currentOrder(c, id); const t = totals(); const link = orderUrl(o);
+  const lines = Object.entries(cart).map(([sku, qty]) => { const p = bySku.get(sku); return p ? `• ${p.name}${showSku(p) ? ` (מק"ט ${p.sku})` : ''} × ${qty} = ${hasPrice(p) ? nis(round2(p.price * qty)) : 'מחיר לפי הצעה'}` : ''; }).filter(Boolean);
+  const text = [`שלום${c.name ? ' ' + c.name : ''}, זו ההזמנה שסיכמנו בטלפון (מס׳ ${id}). נא לבדוק ולאשר:`, '', ...lines, '',
+    `סה"כ לפני מע"מ: ${nis(t.sub)}`, `מע"מ ${Math.round(CONFIG.vat * 100)}%: ${nis(t.vat)}`, `*סה"כ כולל מע"מ: ${nis(t.total)}*`, `\n📋 ההזמנה המלאה:\n${link}`, CONFIG.business].join('\n');
+  const to = String(c.phone).replace(/\D/g, '').replace(/^0/, '972');
+  window.open(`https://wa.me/${to}?text=${encodeURIComponent(text)}`, '_blank');
+  try {
+    const list = JSON.parse(localStorage.getItem('py_orders')) || []; const key = encodeOrder(o).slice(0, 400);
+    if (!list.some((x) => x.key === key)) list.unshift({ key, id, phone: c.phone, name: c.name, biz: c.biz, date: o.date, lines: t.lines, total: t.total, sub: t.sub, link, status: 'new',
+      items: o.items.filter((i) => i.qty > 0).map((i) => [i.sku, i.name, i.qty]) });
+    localStorage.setItem('py_orders', JSON.stringify(list.slice(0, 500)));
+  } catch {}
+  cart = {}; save('py_cart', cart); closeSheets(); if (history.state?.sheet) history.back();
+  renderGrid(); updateBar(); renderSheet(); toast('נשמרה ונשלחה ללקוח ✓ היא ב"הזמנות שלי"');
+}
+function exitPhoneOrder() {
+  try { sessionStorage.removeItem('py_po'); for (const k of PO_KEYS) localStorage.removeItem('py_po_' + k.slice(3)); } catch {}
+  location.replace(location.pathname);
 }
 
 async function onShare() {
@@ -480,6 +543,7 @@ async function onShare() {
 /* ---------- init ---------- */
 /* ---------- personal store link: ?s=<store>&p=<phone>, read once, then cleaned from the address ---------- */
 function readPersonalLink() {
+  if (PO) return;
   const qs = new URLSearchParams(location.search); const phone = qs.get('p') || '';
   if (!(qs.has('s') || /^\+?[\d\- ]{9,}$/.test(phone))) return;
   const isPhone = /^\+?[\d\- ]{9,}$/.test(phone); const cur = load('py_customer', {});
@@ -490,7 +554,8 @@ function readPersonalLink() {
 
 async function init() {
   readPersonalLink();
-  if (!localStorage.getItem('py_mine')) { const lo = load('py_last_order', null); if (lo?.cart) save('py_mine', Object.keys(lo.cart)); }
+  if (PO) { $('#poTxt').textContent = 'מצב הזמנה טלפונית ל-' + (load('py_customer', {}).biz || 'לקוח'); $('#poBanner').hidden = false; $('#poX').onclick = exitPhoneOrder; $('#sendTxt').textContent = 'שמירה ושליחה ללקוח לאישור'; }
+  if (!PO && !localStorage.getItem('py_mine')) { const lo = load('py_last_order', null); if (lo?.cart) save('py_mine', Object.keys(lo.cart)); }
   const saved = load('py_customer', {});
   for (const [id, k] of Object.entries(FIELDS)) if (saved[k]) $('#' + id).value = saved[k];
 

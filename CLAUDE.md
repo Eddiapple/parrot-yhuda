@@ -102,3 +102,10 @@ add → cart → details → "שליחת ההזמנה בווטסאפ" → the Ex
 - admin: 3 main buttons (+ מוצר חדש, שליחת קטלוג, הזמנות) + "⋯ עוד" panel (`#amore`) + "? איך עושים"; "מה לטפל עכשיו" card (chips with counts: בלי מחיר, בלי תמונה, אזל מהמלאי = new filter `soldout`, מוסתרים, מבצע/חדש).
 - guide.html: one-page Hebrew guide with screenshots in img/guide/*.jpg (mock data, no key). Linked from the admin help sheet and the order list.
 - Tests that click moved buttons (admin tools, #qaOpen, #oExcel...) must open the "more" panel first.
+
+## Five more helpers (2026-12-18, sw.js CACHE = py-v20)
+- order.html single order, "⋯ עוד פעולות": "🧾 תעודת משלוח" (checkbox = with prices). Builds `<section id=dnote>` on body on click, `body.dn-print` shows only it in @media print (A4), then window.print(). Uses edited quantities, skips zeros.
+- Phone order: order.html#customers > row "⋯" > "☎️ הזמנה טלפונית" = catalog `?po=1&s=&p=&n=`. app.js `PO` (sessionStorage `py_po`, this tab only) remaps py_cart/py_customer/py_mine/py_last_order/py_history to `py_po_*` keys (in `load`/`save` via `rk`), purple banner `#poBanner` with ✕ (clears po keys). Send = `sendPhoneOrder`: wa.me to the CUSTOMER + writes the record straight into `py_orders` (same shape order.js writes; no minimum). Never enters without that link.
+- Admin "⋯ עוד" > "📋 מה להזמין מהספק": sheet `#supp` listing tag אזל products with quantity inputs, wa.me without a number.
+- order.html list "⋯ עוד: גיבוי" > month select (default last month) + "📊 דוח חודשי לרואה חשבון": xlsx via loadExcel (order, date, store, phone, before VAT, VAT, total, paid + totals row); Web Share when possible, else download.
+- Catalog search (`norm`/`stem`/`SYN_GROUPS`/`matches` in app.js): strips niqqud/punctuation, unifies final letters, strips leading ה/ו/ל/ב/ש (>3 letters) and trailing ים/ות/ה, every word must prefix-match a product word or a synonym; SKU still matches; no result = "לא מצאנו — 💬 לשאול את יהודה" (wa.me with the query). Add synonyms in `SYN_GROUPS`.
