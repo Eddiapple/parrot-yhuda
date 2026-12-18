@@ -69,7 +69,7 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 - Single order: "📦 העברה למחסן/נהג" (wa.me without a number, picking list, no prices) and "💬 הודעה מהירה" (4 ready texts to the customer, with order id).
 - Catalog chip "🔁 המוצרים שלי" from localStorage `py_mine` (SKUs added on every send; seeded from py_last_order).
 - settings.json `delivery` (free text): admin "📢 הודעה ומינימום הזמנה" -> "🚚 חלוקה ומשלוחים"; shown in catalog footer and under the cart totals. saveMin/saveDeliv both keep the other keys.
-- Admin bulk % update already existed; button renamed "💲 עדכון מחירים באחוזים". sw.js CACHE = py-v18 (print.html precached).
+- Admin bulk % update already existed; button renamed "💲 עדכון מחירים באחוזים". sw.js CACHE = py-v19 (print.html, guide.html precached).
 
 ## Eight more helpers (2026-12-18)
 - products.csv column 9 `מחיר קודם` (optional, last; old 7/8-column CSVs still work). Catalog shows it struck through when > price. Admin: edit sheet + desktop table "מחיר לפני מבצע", Excel export/import keep it.
@@ -95,3 +95,10 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 ## Testing
 Local: `python -m http.server 8765` in this folder → http://127.0.0.1:8765. Check the full flow at phone size:
 add → cart → details → "שליחת ההזמנה בווטסאפ" → the Excel opens correctly (RTL, images, totals).
+
+## Simplicity round (2026-12-18, rule: "לא לסבך, רק להקל": regroup, no feature removed)
+- Catalog: toolbar = "💬 לשאול אותנו" + view switch + "⋯ עוד" (⚡ הזמנה לפי מק״ט, 📲 התקנה); footer = WhatsApp + call, the rest under "עוד" (details). First visit only: 3-step strip `#howto` (localStorage `py_howto`).
+- order.html single order: bottom bar = ✓ קיבלנו / 🚚 יצאה + 📞 חיוג + "⋯ עוד"; edit quantities, warehouse, Excel, print, quick messages live in `<details id=oMoreBox>`. Lists: backup/restore under "⋯ עוד" (opens by itself when the 30-day nag shows), "📖 מדריך" link; customers: catalog/reminder + call + "⋯" (note, personal link).
+- admin: 3 main buttons (+ מוצר חדש, שליחת קטלוג, הזמנות) + "⋯ עוד" panel (`#amore`) + "? איך עושים"; "מה לטפל עכשיו" card (chips with counts: בלי מחיר, בלי תמונה, אזל מהמלאי = new filter `soldout`, מוסתרים, מבצע/חדש).
+- guide.html: one-page Hebrew guide with screenshots in img/guide/*.jpg (mock data, no key). Linked from the admin help sheet and the order list.
+- Tests that click moved buttons (admin tools, #qaOpen, #oExcel...) must open the "more" panel first.

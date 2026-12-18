@@ -93,3 +93,23 @@ button.cbtn,label.cbtn{background:#fff;cursor:pointer}
 .oqin{width:64px;height:40px;text-align:center;font-size:17px;font-weight:800;border:2px solid var(--blue);border-radius:10px}
 .oline.zero{opacity:.5}.oline.zero .oname{text-decoration:line-through}
 @media print{.opaid,.bkbar{display:none}}
+
+/* simplicity round */
+.orow{grid-template-columns:1fr 1fr}
+.omore summary{cursor:pointer;font-weight:800;color:var(--navy);padding:10px 2px;list-style:none;text-align:center;border:1.5px dashed var(--line);border-radius:10px}
+.omore summary::-webkit-details-marker{display:none}
+.omore[open] summary{margin-bottom:10px}
+.omore .secondary.wide{margin-bottom:8px}
+.bkmore{margin-top:10px}
+.bkmore summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:700;padding:6px 2px;list-style:none;text-align:center}
+.bkmore summary::-webkit-details-marker{display:none}
+.bkmore .bkbar{flex-wrap:wrap;justify-content:center}
+.bkbar a.cbtn{border-color:var(--navy);color:var(--navy);height:36px;font-size:14px}
+.cxtra{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 100%;margin-top:6px}
+.cxtra[hidden]{display:none}
+.cxtra .cbtn{height:36px;font-size:14px;border-color:var(--navy);color:var(--navy)}
+.cbtns .cbtn[data-cmore]{border-color:var(--line);color:var(--mute);padding:0 14px}
+.cbtns .cbtn{flex:none}
+.cbtns .cbtn:first-child:not(.call){flex:1;justify-content:center}
+@media print{.omore,.bkmore{display:none}}
+.guidelink{display:block;text-align:center;margin:8px 0 0;font-weight:700;color:var(--blue-d);font-size:15px;text-decoration:none}

@@ -101,3 +101,13 @@ a.tbtn{text-decoration:none}
 #ntc h3{color:var(--navy);margin:18px 0 6px}
 
 .ttag.out{background:#6b7280}
+
+/* simplicity round: 3 main buttons + "more", and the "what to handle now" card */
+.atools{flex-wrap:wrap;overflow:visible}
+.amore{display:flex;gap:8px;flex-wrap:wrap;max-width:1200px;margin:8px auto 0;padding:10px;background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(16,40,80,.08);box-sizing:border-box}
+.amore[hidden]{display:none}
+@media(max-width:899px){.atools{flex-wrap:wrap;overflow:visible}.tbtn{padding:0 12px;font-size:14px}.amore{margin-inline:10px}}
+.aflt{background:#fffbe9;border:1.5px solid #f2d36b;border-radius:14px;padding:10px 12px;margin-inline:auto;box-sizing:border-box}
+@media(max-width:1219px){.aflt{margin-inline:10px}}
+.aflt .atodo{color:var(--navy);font-size:15px;width:100%}
+@media(min-width:600px){.aflt .atodo{width:auto}}

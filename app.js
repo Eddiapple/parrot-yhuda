@@ -538,6 +538,9 @@ async function init() {
   $('#qaBtn').addEventListener('click', onQuickAdd);
   $('#qaOpen').addEventListener('click', () => { $('#quick').open = true; renderSheet(); openSheet('#sheet'); loadExcel().catch(() => {}); });
   $('#askBtn').href = waLink('שלום, יש לי שאלה:\n');
+  $('#moreBtn').addEventListener('click', () => { const m = $('#toolsMore'); m.hidden = !m.hidden; $('#moreBtn').setAttribute('aria-expanded', String(!m.hidden)); });
+  // first visit only: 3 simple steps, dismissed once and remembered
+  if (!localStorage.getItem('py_howto')) { $('#howto').hidden = false; $('#howtoX').onclick = () => { save('py_howto', 1); $('#howto').hidden = true; }; }
   $('#vGrid').addEventListener('click', () => setView('grid'));
   $('#vList').addEventListener('click', () => setView('list'));
   setView(load('py_view', 'grid'));

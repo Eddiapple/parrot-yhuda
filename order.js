@@ -97,19 +97,20 @@ function backupBar() {
   const since = last || Math.min(...list.map((x) => new Date(x.date).getTime() || Date.now()));
   const nag = list.length && Date.now() - since > 30 * DAY;
   return `${nag ? '<p class="chint bknag">💾 לא גיבית 30 יום. כדאי לגבות את ההזמנות והלקוחות</p>' : ''}
-    <div class="bkbar"><button class="cbtn" id="bkDo">⬇ גיבוי</button><label class="cbtn" for="bkFile">⬆ שחזור</label><input type="file" id="bkFile" accept=".json,application/json" hidden></div>`;
+    <details class="bkmore"${nag ? ' open' : ''}><summary>⋯ עוד: גיבוי ושחזור</summary><div class="bkbar"><button class="cbtn" id="bkDo">⬇ גיבוי</button><label class="cbtn" for="bkFile">⬆ שחזור</label><input type="file" id="bkFile" accept=".json,application/json" hidden></div></details>`;
 }
 // puts html in the page and wires the backup buttons and customer notes
 function setMain(html, again) {
   $('#oMain').innerHTML = html;
   const b = $('#bkDo'); if (b) b.onclick = doBackup;
   const f = $('#bkFile'); if (f) f.onchange = async () => { const x = f.files[0]; f.value = ''; if (x && await doRestore(x)) again(); };
+  document.querySelectorAll('[data-cmore]').forEach((bt) => { bt.onclick = () => { const x = bt.closest('.crow').querySelector('.cxtra'); x.hidden = !x.hidden; }; });
   document.querySelectorAll('[data-nedit]').forEach((bt) => { bt.onclick = () => { const ed = bt.closest('.crow').querySelector('.cned'); ed.hidden = !ed.hidden; if (!ed.hidden) ed.querySelector('textarea').focus(); }; });
   document.querySelectorAll('[data-nsave]').forEach((bt) => { bt.onclick = () => { setNote(bt.dataset.nsave, bt.closest('.cned').querySelector('textarea').value); toast('ההערה נשמרה ✓'); again(); }; });
 }
 const STATUS = { new: ['חדשה', 's-new'], ok: ['אושרה ללקוח', 's-ok'], sent: ['יצאה 🚚', 's-sent'] };
 const tabs0 = (on) => `<nav class="otabs"><a href="order.html" class="${on === 'o' ? 'on' : ''}">📦 הזמנות</a><a href="order.html#customers" class="${on === 'c' ? 'on' : ''}">👥 הלקוחות שלי</a></nav>`;
-const tabs = (on) => tabs0(on) + backupBar();
+const tabs = (on) => tabs0(on) + '<a class="guidelink" href="guide.html">📖 איך משתמשים? מדריך קצר</a>' + backupBar();
 const CATALOG = location.origin + location.pathname.replace(/order\.html$/, '');
 const DAY = 864e5;
 function showCustomers() {
@@ -138,11 +139,11 @@ function showCustomers() {
       <div class="cned" hidden><textarea rows="2" maxlength="300" placeholder="למשל: משלם בצ'קים, משלוח רק בבוקר">${esc(noteOf(c.phone))}</textarea><button class="cbtn remind" data-nsave="${esc(c.phone)}">שמירה</button></div>
       <div class="cbtns">
         ${c.bal > 0 ? `<a class="cbtn pay" href="${esc(wa(msgPay(c)))}" target="_blank">💬 תזכורת תשלום</a>` : ''}
-        <button class="cbtn" data-nedit="1">📝 הערה</button>
         ${late ? `<a class="cbtn remind" href="${esc(wa(msgMiss(c)))}" target="_blank">🔔 תזכורת</a>` : `<a class="cbtn" href="${esc(wa(msgCat(c)))}" target="_blank">💬 קטלוג</a>`}
-        <a class="cbtn" href="${esc(wa(msgPers(c)))}" target="_blank">🔗 קישור אישי</a>
         <a class="cbtn call" href="tel:${esc(c.phone)}">📞</a>
-      </div></div>`; };
+        <button class="cbtn" data-cmore="1" aria-label="עוד">⋯</button>
+      </div>
+      <div class="cxtra" hidden><button class="cbtn" data-nedit="1">📝 הערה</button><a class="cbtn" href="${esc(wa(msgPers(c)))}" target="_blank">🔗 קישור אישי לחנות</a></div></div>`; };
   const late = list.filter((c) => Date.now() - c.last > 30 * DAY);
   setMain(tabs('c') + (late.length ? `<p class="chint">🔔 ${late.length === 1 ? 'חנות אחת לא הזמינה' : late.length + ' חנויות לא הזמינו'} יותר מחודש. לחיצה על "תזכורת" שולחת להן הודעה מוכנה.</p>` : '') +
     `<div class="ollist">${list.map(row).join('')}</div>`, showCustomers);
@@ -220,11 +221,15 @@ async function start() {
     <section class="totals ototals" id="oTot"></section>
     <section class="opaid"><button class="paidbtn" id="oPaid"></button><small>לחיצה מחליפה בין "שולם" ל"לא שולם"</small></section>
     <section class="oquick">
-      <button class="secondary wide" id="oEdit">✏️ עדכון כמויות</button>
       <button class="secondary wide upd" id="oUpd" hidden>📲 שליחת ההזמנה המעודכנת ללקוח</button>
-      <button class="secondary wide" id="oWh">📦 העברה למחסן/נהג</button>
-      <h3>💬 הודעה מהירה ללקוח</h3>
-      <div class="qgrid">${QUICK.map((q, i) => `<button class="qbtn" data-q="${i}">${esc(q)}</button>`).join('')}</div>
+      <details class="omore" id="oMoreBox"><summary>⋯ עוד פעולות</summary>
+        <button class="secondary wide" id="oEdit">✏️ עדכון כמויות</button>
+        <button class="secondary wide" id="oWh">📦 העברה למחסן/נהג</button>
+        <button class="secondary wide" id="oExcel">⬇ הורדת אקסל</button>
+        <button class="secondary wide" id="oPrint">🖨 הדפסה</button>
+        <h3>💬 הודעה מהירה ללקוח</h3>
+        <div class="qgrid">${QUICK.map((q, i) => `<button class="qbtn" data-q="${i}">${esc(q)}</button>`).join('')}</div>
+      </details>
     </section>`;
   $('#oCall').href = 'tel:' + c.phone;
   $('#oActions').hidden = false;
@@ -325,9 +330,10 @@ async function start() {
       const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
       toast('קובץ האקסל ירד ✓');
     } catch { toast('לא הצלחתי להכין את הקובץ'); }
-    finally { btn.disabled = false; btn.textContent = '⬇ אקסל'; }
+    finally { btn.disabled = false; btn.textContent = '⬇ הורדת אקסל'; }
   };
   $('#oPrint').onclick = () => window.print();
+  $('#oMoreBtn').onclick = () => { const d = $('#oMoreBox'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 }
 window.addEventListener('hashchange', () => { if (!/o=/.test(location.hash)) start(); });
 start();

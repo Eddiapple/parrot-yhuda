@@ -42,8 +42,12 @@
   </header>
   <div class="atools">
     <button class="tbtn main" id="addBtn">+ מוצר חדש</button>
-    <button class="tbtn wa" id="shareBtn">📤 שליחת הקטלוג ללקוחות</button>
-    <a class="tbtn" id="ordersBtn" href="order.html" target="_blank">📦 ההזמנות שלי</a>
+    <button class="tbtn wa" id="shareBtn">📤 שליחת קטלוג</button>
+    <a class="tbtn" id="ordersBtn" href="order.html" target="_blank">📦 הזמנות</a>
+    <button class="tbtn" id="moreTools" aria-expanded="false" aria-controls="amore">⋯ עוד</button>
+    <button class="tbtn" id="helpBtn">? איך עושים</button>
+  </div>
+  <div class="amore" id="amore" hidden>
     <a class="tbtn" id="custBtn" href="order.html#customers" target="_blank">👥 הלקוחות שלי</a>
     <button class="tbtn" id="noticeBtn">📢 הודעה ומינימום הזמנה</button>
     <button class="tbtn" id="qrBtn">📱 QR לקטלוג</button>
@@ -51,13 +55,13 @@
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
     <button class="tbtn" id="undoBtn">↶ ביטול השינוי האחרון</button>
-    <button class="tbtn" id="helpBtn">? איך עושים</button>
   </div>
   <div class="aflt" id="flt">
-    <span>מה דורש טיפול:</span>
+    <b class="atodo">מה לטפל עכשיו</b>
     <button class="chip" data-f="noprice">בלי מחיר <b id="cNoprice"></b></button>
-    <button class="chip" data-f="hidden">מוסתרים <b id="cHidden"></b></button>
     <button class="chip" data-f="nophoto">בלי תמונה <b id="cNophoto"></b></button>
+    <button class="chip" data-f="soldout">אזל מהמלאי <b id="cSoldout"></b></button>
+    <button class="chip" data-f="hidden">מוסתרים <b id="cHidden"></b></button>
     <button class="chip" data-f="tagged">במבצע / חדש <b id="cTagged"></b></button>
   </div>
   <main><div id="list" class="alist"></div></main>
@@ -203,6 +207,7 @@
     <span style="width:40px"></span>
   </div>
   <div class="sheet-body help">
+    <p><a href="guide.html" target="_blank"><b>📖 מדריך קצר עם תמונות</b></a></p>
     <h3>לשנות מחיר, שם או כמות באריזה</h3>
     <p>במחשב: כותבים ישר בטבלה. השורה נצבעת בצהוב, ולמטה לוחצים <b>שמירת השינויים</b>. אפשר לשנות כמה מוצרים ולשמור פעם אחת.<br>בטלפון: לוחצים על המוצר, משנים ולוחצים <b>שמירה</b>.</p>
     <h3>להחליף תמונה</h3>

@@ -30,6 +30,7 @@
     <img class="logo" src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
     <div class="top-note">קטלוג סיטונאי<br><small>המחירים לפני מע"מ</small></div>
   </div>
+  <div id="howto" class="howto" hidden><span><b>1</b> בוחרים מוצרים</span><span><b>2</b> לוחצים שליחה</span><span><b>3</b> בווטסאפ לוחצים ➤</span><button id="howtoX" aria-label="הבנתי, סגירה">✕</button></div>
   <div id="notice" class="notice" hidden><span id="noticeTxt"></span><button id="noticeX" aria-label="סגירה">✕</button></div>
   <label class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>
@@ -42,14 +43,17 @@
 <main>
   <div class="tools">
     <button class="tool-btn" id="reorderBtn" hidden>↻ הזמנה חוזרת</button>
-    <button class="tool-btn" id="qaOpen">⚡ הזמנה לפי מק״ט</button>
-    <button class="tool-btn" id="installBtn" hidden>📲 התקנה כאפליקציה</button>
     <a class="tool-btn wa" id="askBtn" href="#" target="_blank" rel="noopener">💬 לשאול אותנו</a>
     <span class="spacer"></span>
+    <button class="tool-btn" id="moreBtn" aria-expanded="false" aria-controls="toolsMore">⋯ עוד</button>
     <div class="view-sw" role="group" aria-label="תצוגה">
       <button id="vGrid" class="on" aria-label="תצוגת כרטיסים"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg></button>
       <button id="vList" aria-label="תצוגת רשימה"><svg viewBox="0 0 24 24"><path d="M3 4h18v4H3zm0 6h18v4H3zm0 6h18v4H3z"/></svg></button>
     </div>
+  </div>
+  <div class="tools-more" id="toolsMore" hidden>
+    <button class="tool-btn" id="qaOpen">⚡ הזמנה לפי מק״ט</button>
+    <button class="tool-btn" id="installBtn" hidden>📲 התקנה כאפליקציה</button>
   </div>
   <details id="history" class="history" hidden></details>
   <div id="grid" class="grid" aria-live="polite"></div>
@@ -61,11 +65,14 @@
     <div class="foot-btns">
       <a class="fbtn wa" id="fWa" href="#" target="_blank" rel="noopener">💬 ווטסאפ</a>
       <a class="fbtn" id="fCall" href="tel:0504858559">📞 050-4858559</a>
+    </div>
+    <details class="foot-more"><summary>עוד: שמירת איש קשר, שיתוף, מחירון, הדפסה</summary>
+    <div class="foot-btns">
       <button class="fbtn" id="fSave">💾 שמירת איש קשר</button>
       <button class="fbtn" id="fShare">📤 שיתוף הקטלוג</button>
       <button class="fbtn" id="fPrice">⬇ מחירון לאקסל</button>
       <a class="fbtn" id="fPrint" href="print.html" target="_blank" rel="noopener">🖨 קטלוג להדפסה</a>
-    </div>
+    </div></details>
   </footer>
 </main>
 

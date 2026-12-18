@@ -81,6 +81,7 @@ const FILTERS = {
   noprice: (r) => !r[4],
   hidden: (r) => isHidden(r),
   nophoto: (r) => !r[3],
+  soldout: (r) => tagOf(r[7]) === 'אזל',
   tagged: (r) => !!tagOf(r[7]),
 };
 function visibleRows() {
@@ -595,6 +596,7 @@ $('#xlOut').addEventListener('click', onExport);
 $('#xlIn').addEventListener('change', onImportFile);
 $('#impSave').addEventListener('click', onImportSave);
 $('#impClose').addEventListener('click', () => closeSheet('#imp'));
+$('#moreTools').addEventListener('click', () => { const m = $('#amore'); m.hidden = !m.hidden; $('#moreTools').setAttribute('aria-expanded', String(!m.hidden)); });
 $('#helpBtn').addEventListener('click', () => { $('#help').hidden = false; document.body.classList.add('no-scroll'); });
 $('#helpClose').addEventListener('click', () => closeSheet('#help'));
 matchMedia('(min-width: 900px)').addEventListener('change', () => rows.length && render());

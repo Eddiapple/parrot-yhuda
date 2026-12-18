@@ -202,3 +202,15 @@ a.add.back{display:flex;align-items:center;justify-content:center;background:#ff
 .history summary{padding:10px 0;font-weight:800;color:var(--navy);cursor:pointer}
 .hrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .hbtn{height:36px;padding:0 12px;border-radius:10px;border:1.5px solid var(--blue);color:var(--blue-d);font-weight:700;background:#fff;white-space:nowrap}
+
+/* simplicity round: first-visit steps, "more" tools, footer extras */
+.howto{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:4px 14px 6px;padding:9px 12px;border-radius:12px;background:#e8f4fc;color:var(--navy);font-weight:700;font-size:14.5px;max-width:1172px}
+@media(min-width:1200px){.howto{margin-inline:auto}}
+.howto span{white-space:nowrap}.howto b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;margin-inline-end:5px}
+.howto button{margin-inline-start:auto;width:28px;height:28px;border-radius:14px;color:var(--navy);flex:none}
+.tools-more{display:flex;gap:8px;flex-wrap:wrap;margin:0 2px 10px;padding:10px;background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(16,40,80,.06)}
+.tools-more[hidden]{display:none}
+.foot-more{margin-top:10px;text-align:center}
+.foot-more summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:700;padding:8px;list-style:none}
+.foot-more summary::-webkit-details-marker{display:none}
+.foot-more .foot-btns{margin-top:6px}

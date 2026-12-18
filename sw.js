@@ -1,8 +1,8 @@
 /* Offline + fast repeat visits.
    Pages, code and the product list: network first (always fresh), cached copy when offline.
    Pictures, fonts and the Excel library: from the cache first (their names change when they change). */
-const CACHE = 'py-v18';
-const CORE = ['./', 'index.html', 'print.html', 'style.css', 'excel.js', 'app.js', 'products.csv', 'img/logo.png', 'img/icon-192.png', 'manifest.webmanifest'];
+const CACHE = 'py-v19';
+const CORE = ['./', 'index.html', 'print.html', 'guide.html', 'style.css', 'excel.js', 'app.js', 'products.csv', 'img/logo.png', 'img/icon-192.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
