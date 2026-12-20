@@ -112,3 +112,7 @@ add → cart → details → "שליחת ההזמנה בווטסאפ" → the Ex
 
 ## Catalog header rule
 Only `.find` (search + category chips + ↑) is sticky, about 93px. Logo, 3-step strip, notice and departments (`#head`, `.top.flow`) scroll away. Don't add anything to `.find`: the owner complained that a tall sticky header left room for barely 2 products.
+
+## Admin login (username + password)
+- `login.json` = the GitHub key encrypted with username+password (PBKDF2 1M + AES-GCM, in the browser). Set in admin "⋯ עוד" → "🔑 שם משתמש וסיסמה". Never commit a plain key or password.
+- The file is public and stays in git history, so weak passwords can be guessed offline and changing the password does NOT revoke access. To revoke: delete the key on GitHub, create a new one, log in with it ("הגדרה ראשונה עם מפתח") and save the username/password again.

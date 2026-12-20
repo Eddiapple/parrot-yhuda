@@ -551,6 +551,65 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 4500);
 }
 
+/* ---------- username + password ----------
+   login.json holds the access key encrypted (PBKDF2 + AES-GCM) with the username and password.
+   The file is public, so the password must not be guessable. */
+const KDF_ITER = 1000000;
+async function loginKey(user, pass, salt, iter) {
+  const raw = new TextEncoder().encode(JSON.stringify([user.trim().toLowerCase().normalize('NFC'), pass.trim().normalize('NFC')]));
+  const base = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function sealKey(user, pass, secret) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await loginKey(user, pass, salt, KDF_ITER), new TextEncoder().encode(secret));
+  return { v: 1, iter: KDF_ITER, salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(new Uint8Array(data)) };
+}
+async function openKey(user, pass, box) {
+  const key = await loginKey(user, pass, unb64(box.salt), box.iter);
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data))); }
+  catch { return ''; }
+}
+// the live site first; right after a change it can lag ~2 minutes, so then GitHub itself
+const boxFromSite = async () => { const r = await fetch('login.json?t=' + Date.now(), { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('login ' + r.status); return r.json(); };
+const boxFromRepo = async () => { const r = await fetch(`${API}/contents/login.json?ref=${BRANCH}&t=${Date.now()}`); if (r.status === 404) return null; if (!r.ok) throw new Error('login ' + r.status); return JSON.parse(b64ToText((await r.json()).content)); };
+async function onUserLogin(e) {
+  e.preventDefault();
+  const err = $('#loginErr'); const btn = $('#userBtn'); err.hidden = true; btn.disabled = true; btn.textContent = 'רק רגע...';
+  const say = (t) => { err.textContent = t; err.hidden = false; };
+  try {
+    const u = $('#userIn').value; const p = $('#passIn').value;
+    let box = await boxFromSite(); let found = box ? await openKey(u, p, box) : '';
+    if (!found) { const fresh = await boxFromRepo().catch((x) => { if (!box) throw x; return null; }); if (fresh && (!box || fresh.data !== box.data)) { box = fresh; found = await openKey(u, p, box); } }
+    if (!box) say('עוד לא הוגדרו שם משתמש וסיסמה.');
+    else if (!found) say('שם המשתמש או הסיסמה לא נכונים.');
+    else { token = found; localStorage.setItem('py_admin_key', token); $('#passIn').value = ''; await start(); }
+  } catch (x) { console.error(x); say('אין חיבור. נסו שוב.'); }
+  finally { btn.disabled = false; btn.textContent = 'כניסה'; }
+}
+function genPass() {
+  const pick = (s) => { const lim = 256 - (256 % s.length); let n; do { n = crypto.getRandomValues(new Uint8Array(1))[0]; } while (n >= lim); return s[n % s.length]; };
+  const syl = () => pick('bdfgkmnprstvz') + pick('aeiou');
+  return `${syl()}${syl()}-${syl()}${syl()}-${pick('23456789')}${pick('23456789')}${pick('23456789')}${pick('23456789')}`;
+}
+function openUser() { $('#usrErr').hidden = true; $('#uSend').hidden = true; $('#uPass').value = genPass(); $('#usr').hidden = false; document.body.classList.add('no-scroll'); }
+async function saveUser() {
+  const u = $('#uName').value.trim(); const p = $('#uPass').value.trim(); const btn = $('#uSave'); const err = $('#usrErr'); err.hidden = true;
+  const bad = !u ? 'חסר שם משתמש' : p.length < 10 || !/\d/.test(p) || !/\p{L}/u.test(p) ? 'הסיסמה צריכה לפחות 10 תווים, עם אותיות ומספרים' : '';
+  if (bad) { err.textContent = bad; err.hidden = false; return; }
+  btn.disabled = true; btn.textContent = 'שומר...';
+  try {
+    const box = await sealKey(u, p, token); let sha;
+    try { sha = (await gh(`/contents/login.json?ref=${BRANCH}&t=${Date.now()}`)).sha; } catch (e) { if (e.status !== 404) throw e; }
+    await putFile('login.json', new TextEncoder().encode(JSON.stringify(box)), 'עדכון פרטי הכניסה לניהול', sha);
+    const msg = `כניסה לניהול הקטלוג:\n${location.origin + location.pathname}\n\nשם משתמש: ${u}\nסיסמה: ${p}\n\nנכנסים פעם אחת והמכשיר זוכר. לא להעביר הלאה.`;
+    $('#uSend').href = 'https://wa.me/972504858559?text=' + encodeURIComponent(msg); $('#uSend').hidden = false;
+    toast('נשמר ✓ אפשר להיכנס עם שם המשתמש והסיסמה');
+  } catch (e) { console.error(e); err.textContent = failMsg(e); err.hidden = false; }
+  finally { btn.disabled = false; btn.textContent = 'שמירה'; }
+}
+
 /* ---------- start ---------- */
 async function start() {
   try {
@@ -560,13 +619,22 @@ async function start() {
     $('#login').hidden = true; $('#app').hidden = false; render();
   } catch (e) {
     $('#app').hidden = true; $('#login').hidden = false;
-    if (token) { const m = $('#loginErr'); m.textContent = e.status === 401 || e.status === 403 || e.status === 404 ? 'מפתח הגישה לא תקף' : 'אין חיבור. נסו שוב.'; m.hidden = false; }
+    if (token) { const m = $('#loginErr'); m.textContent = e.status === 401 || e.status === 403 || e.status === 404 ? 'הגישה למערכת פגה. צריך לחדש את המפתח.' : 'אין חיבור. נסו שוב.'; m.hidden = false; }
   }
 }
 
-$('#loginBtn').addEventListener('click', () => {
+$('#userForm').addEventListener('submit', onUserLogin);
+$('#passShow').addEventListener('change', (e) => { $('#passIn').type = e.target.checked ? 'text' : 'password'; });
+$('#userSetBtn').addEventListener('click', openUser);
+$('#usrClose').addEventListener('click', () => closeSheet('#usr'));
+$('#uGen').addEventListener('click', () => { $('#uPass').value = genPass(); $('#uSend').hidden = true; });
+$('#uSave').addEventListener('click', saveUser);
+['#uName', '#uPass'].forEach((id) => $(id).addEventListener('input', () => { $('#uSend').hidden = true; }));
+$('#loginBtn').addEventListener('click', async () => {
   token = $('#tokenIn').value.trim(); if (!token) return;
-  localStorage.setItem('py_admin_key', token); $('#tokenIn').value = ''; start();
+  localStorage.setItem('py_admin_key', token); $('#tokenIn').value = ''; await start();
+  // first setup: no username yet, so offer to choose one right away
+  if (!$('#app').hidden && await boxFromRepo().then((b) => !b, () => false)) openUser();
 });
 $('#logout').addEventListener('click', () => { localStorage.removeItem('py_admin_key'); token = ''; location.reload(); });
 $('#depts').addEventListener('click', (e) => { const b = e.target.closest('[data-dept]'); if (b) { activeDept = b.dataset.dept; activeCat = 'הכל'; filter = ''; render(); } });
@@ -626,7 +694,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('paste', (e) => { if ($('#edit').hidden) return; const f = [...(e.clipboardData?.items || [])].map((i) => i.getAsFile && i.getAsFile()).find((x) => x && x.type.startsWith('image/')); if (f) { e.preventDefault(); useEditPhoto(f); } });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { $('#qr').hidden = true; ['#edit', '#bulk', '#imp', '#help', '#share', '#ntc'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
+  if (e.key === 'Escape') { $('#qr').hidden = true; ['#edit', '#bulk', '#imp', '#help', '#share', '#ntc', '#usr'].forEach((id) => { if (!$(id).hidden) closeSheet(id); }); }
   if (e.key === 'Enter' && !$('#edit').hidden && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); onSave(); }
   if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
 });

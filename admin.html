@@ -20,10 +20,18 @@
 <section id="login" class="login" hidden>
   <img src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
   <h1>ניהול הקטלוג</h1>
-  <p>הכניסה רק למנהל. הכי פשוט: לפתוח את <b>קישור הכניסה האישי</b> שקיבלתם, פעם אחת בכל מחשב או טלפון. מעכשיו המכשיר זוכר אתכם.</p>
-  <label class="fld">או להדביק כאן את מפתח הגישה<input id="tokenIn" type="password" autocomplete="off" dir="ltr" spellcheck="false"></label>
-  <p class="err" id="loginErr" hidden></p>
-  <button class="primary navy" id="loginBtn">כניסה</button>
+  <form id="userForm" class="login-form">
+    <label class="fld">שם משתמש<input id="userIn" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="fld">סיסמה<input id="passIn" name="password" type="password" autocomplete="current-password" required></label>
+    <label class="show-pass"><input type="checkbox" id="passShow"> להציג את הסיסמה</label>
+    <p class="err" id="loginErr" hidden></p>
+    <button class="primary navy" id="userBtn">כניסה</button>
+  </form>
+  <p>נכנסים פעם אחת, והמכשיר זוכר אתכם.</p>
+  <details class="key-in"><summary>הגדרה ראשונה עם מפתח</summary>
+    <label class="fld">מפתח הגישה<input id="tokenIn" type="password" autocomplete="off" dir="ltr" spellcheck="false"></label>
+    <button class="secondary" id="loginBtn">כניסה עם מפתח</button>
+  </details>
 </section>
 
 <!-- product list -->
@@ -55,6 +63,7 @@
     <button class="tbtn" id="xlOut">⬇ הורדה לאקסל</button>
     <label class="tbtn" id="xlInLbl">⬆ עדכון מאקסל<input id="xlIn" type="file" accept=".xlsx,.csv" hidden></label>
     <button class="tbtn" id="suppBtn">📋 מה להזמין מהספק</button>
+    <button class="tbtn" id="userSetBtn">🔑 שם משתמש וסיסמה</button>
     <button class="tbtn" id="undoBtn">↶ ביטול השינוי האחרון</button>
   </div>
   <div class="aflt" id="flt">
@@ -180,6 +189,25 @@
 </div>
 
 <!-- notice shown at the top of the catalog -->
+<div id="usr" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="usrTitle">
+  <div class="sheet-head">
+    <button class="icon-btn" id="usrClose" aria-label="סגירה">✕</button>
+    <h2 id="usrTitle">שם משתמש וסיסמה</h2>
+    <span style="width:40px"></span>
+  </div>
+  <div class="sheet-body cust">
+    <p class="share-note">עם אלה נכנסים למסך הניהול מכל טלפון או מחשב. שמירה חדשה מחליפה את הקודמים.</p>
+    <label>שם משתמש<input id="uName" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" value="yehuda"></label>
+    <label>סיסמה<input id="uPass" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80" dir="ltr"></label>
+    <p class="share-note">לפחות 10 תווים, עם אותיות ומספרים. לא מספר טלפון.</p>
+    <button class="link-btn wide" id="uGen">🎲 סיסמה אחרת</button>
+    <a class="secondary usr-wa" id="uSend" target="_blank" rel="noopener" hidden>💬 לשלוח ליהודה בווטסאפ</a>
+  </div>
+  <div class="sheet-foot">
+    <p class="err" id="usrErr" hidden></p>
+    <button class="primary navy" id="uSave">שמירה</button>
+  </div>
+</div>
 <div id="ntc" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="ntcTitle">
   <div class="sheet-head">
     <button class="icon-btn" id="ntcClose" aria-label="סגירה">✕</button>
