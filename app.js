@@ -571,15 +571,20 @@ async function init() {
   $('#grid').addEventListener('change', onStepInput);
   $('#lines').addEventListener('click', onStepClick);
   $('#lines').addEventListener('change', onStepInput);
+  // אחרי בחירה: תחילת התוצאות, בלי להחזיר את הלוגו אם כבר גללו מעבר לו
+  const headEnd = () => $('#head').offsetHeight;
+  const toResults = () => { if (window.scrollY > headEnd()) window.scrollTo({ top: headEnd() }); };
+  $('#toTop').onclick = () => window.scrollTo({ top: 0 });
+  new IntersectionObserver(([x]) => { $('#toTop').hidden = x.isIntersecting; }).observe($('#head'));
   $('#depts').addEventListener('click', (e) => {
     const b = e.target.closest('[data-dept]'); if (!b) return;
-    activeDept = b.dataset.dept; activeCat = 'הכל'; save('py_dept', activeDept); renderCats(); renderGrid(); window.scrollTo({ top: 0 });
+    activeDept = b.dataset.dept; activeCat = 'הכל'; save('py_dept', activeDept); renderCats(); renderGrid(); toResults();
   });
   $('#cats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-cat]'); if (!b) return;
-    activeCat = b.dataset.cat; renderCats(); renderGrid(); window.scrollTo({ top: 0 });
+    activeCat = b.dataset.cat; renderCats(); renderGrid(); toResults();
   });
-  let qt; $('#q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { query = e.target.value; renderGrid(); }, 120); });
+  let qt; $('#q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { query = e.target.value; renderGrid(); toResults(); }, 120); });
   $('#cartBar').addEventListener('click', () => { renderSheet(); openSheet('#sheet'); loadExcel().catch(() => {}); });
   $('#sheetClose').addEventListener('click', () => history.back());
   $('#readyClose').addEventListener('click', () => { $('#ready').hidden = true; $('#sheet').hidden = false; });

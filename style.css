@@ -216,3 +216,14 @@ a.add.back{display:flex;align-items:center;justify-content:center;background:#ff
 .foot-more .foot-btns{margin-top:6px}
 
 .po-banner{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#7a1fa2;color:#fff;font-weight:800;font-size:15px;position:sticky;top:0;z-index:50}.po-banner span{flex:1}.po-banner button{width:30px;height:30px;border-radius:15px;background:#fff3;color:#fff;font-size:16px}
+
+/* רק החיפוש והקטגוריות נשארים למעלה בגלילה; הלוגו, ההסבר והמחלקות נגללים החוצה */
+.top.flow{display:flow-root;position:static;box-shadow:none}
+.find{position:sticky;top:0;z-index:20;background:#fff;box-shadow:0 1px 0 var(--line);padding-top:6px}
+.po-banner:not([hidden])~.find{top:46px}
+.find-row{display:flex;align-items:center;gap:8px;margin:0 14px 7px;max-width:1172px}
+@media(min-width:1200px){.find-row{margin-inline:auto}}
+.find .search{flex:1;margin:0;height:40px;min-width:0}
+.find .cats{padding-bottom:7px}.find .chip{padding:5px 13px}
+.to-top{flex:none;width:40px;height:40px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--navy);font-size:20px;font-weight:700}
+@media(max-width:600px){.howto{flex-wrap:nowrap;justify-content:space-between;gap:4px;padding:6px 8px;font-size:12px}.howto b{width:17px;height:17px;font-size:11px;margin-inline-end:3px}.howto button{margin:0;width:26px}}

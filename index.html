@@ -26,20 +26,25 @@
 </head>
 <body>
 <div id="poBanner" class="po-banner" hidden><span id="poTxt"></span><button id="poX" aria-label="יציאה ממצב הזמנה טלפונית">✕</button></div>
-<header class="top">
+<header class="top flow" id="head">
   <div class="top-row">
     <img class="logo" src="img/logo.png" alt="Parrot Yhuda" width="200" height="93">
     <div class="top-note">קטלוג סיטונאי<br><small>המחירים לפני מע"מ</small></div>
   </div>
-  <div id="howto" class="howto" hidden><span><b>1</b> בוחרים מוצרים</span><span><b>2</b> לוחצים שליחה</span><span><b>3</b> בווטסאפ לוחצים ➤</span><button id="howtoX" aria-label="הבנתי, סגירה">✕</button></div>
+  <div id="howto" class="howto" hidden><span><b>1</b> בוחרים מוצרים</span><span><b>2</b> לוחצים שליחה</span><span><b>3</b> שולחים בווטסאפ</span><button id="howtoX" aria-label="הבנתי, סגירה">✕</button></div>
   <div id="notice" class="notice" hidden><span id="noticeTxt"></span><button id="noticeX" aria-label="סגירה">✕</button></div>
+  <div id="depts" class="depts" hidden></div>
+</header>
+<div class="find" id="find">
+  <div class="find-row">
   <label class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>
     <input id="q" type="search" placeholder="חיפוש מוצר או מק״ט" autocomplete="off" enterkeyhint="search">
   </label>
-  <div id="depts" class="depts" hidden></div>
+  <button id="toTop" class="to-top" aria-label="חזרה למעלה" hidden>↑</button>
+  </div>
   <nav id="cats" class="cats" aria-label="קטגוריות"></nav>
-</header>
+</div>
 
 <main>
   <div class="tools">

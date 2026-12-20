@@ -109,3 +109,6 @@ add → cart → details → "שליחת ההזמנה בווטסאפ" → the Ex
 - Admin "⋯ עוד" > "📋 מה להזמין מהספק": sheet `#supp` listing tag אזל products with quantity inputs, wa.me without a number.
 - order.html list "⋯ עוד: גיבוי" > month select (default last month) + "📊 דוח חודשי לרואה חשבון": xlsx via loadExcel (order, date, store, phone, before VAT, VAT, total, paid + totals row); Web Share when possible, else download.
 - Catalog search (`norm`/`stem`/`SYN_GROUPS`/`matches` in app.js): strips niqqud/punctuation, unifies final letters, strips leading ה/ו/ל/ב/ש (>3 letters) and trailing ים/ות/ה, every word must prefix-match a product word or a synonym; SKU still matches; no result = "לא מצאנו — 💬 לשאול את יהודה" (wa.me with the query). Add synonyms in `SYN_GROUPS`.
+
+## Catalog header rule
+Only `.find` (search + category chips + ↑) is sticky, about 93px. Logo, 3-step strip, notice and departments (`#head`, `.top.flow`) scroll away. Don't add anything to `.find`: the owner complained that a tall sticky header left room for barely 2 products.
