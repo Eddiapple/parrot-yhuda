@@ -371,7 +371,7 @@ function saveContact() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 async function shareCatalog() {
-  const url = location.origin + location.pathname; const text = `הקטלוג הסיטונאי של ${CONFIG.business}: ציוד לבעלי חיים ולדייג. מזמינים בכמה לחיצות:`;
+  const url = location.origin + location.pathname; const text = `הקטלוג הסיטונאי של ${CONFIG.business}: ציוד לחיות מחמד ולדייג. מזמינים בכמה לחיצות:`;
   if (navigator.share) { try { await navigator.share({ title: CONFIG.business, text, url }); } catch {} return; }
   window.open('https://wa.me/?text=' + encodeURIComponent(text + '\n' + url), '_blank');
 }

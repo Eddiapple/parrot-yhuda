@@ -64,7 +64,7 @@ function parseCSV(text) {
 document.getElementById('dt').textContent = new Date().toLocaleDateString('he-IL');
 document.getElementById('pb').onclick = () => window.print();
 (async () => {
-  const dept = new URLSearchParams(location.search).get('d') || '';
+  const dept = (new URLSearchParams(location.search).get('d') || '').replace('בעלי חיים', 'חיות מחמד');
   let rows;
   try { rows = parseCSV(await (await fetch('products.csv?t=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' })).text()); }
   catch { document.getElementById('out').innerHTML = '<p class="msg">לא ניתן לטעון את הקטלוג. נסו לרענן.</p>'; return; }
