@@ -467,7 +467,8 @@ function orderText(c, id, link) {
 }
 
 const waLink = (text) => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
-const canShareFiles = (f) => !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
+// phones/tablets only: on a PC the Windows share box is confusing, a download + 📎 is clearer
+const canShareFiles = (f) => !!(matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.share && navigator.canShare({ files: [f] }));
 
 function toast(msg) {
   const el = $('#toast'); el.textContent = msg; el.hidden = false;
@@ -499,7 +500,7 @@ function onSend() {
   save('py_history', [{ id, date: new Date().toISOString(), cart: { ...cart }, lines: t.lines, units: t.units, total: t.total }, ...loadHistory()].slice(0, 20));
   renderHistory();
   $('#readySum').textContent = `${t.lines} מוצרים · ${nis(t.total)} כולל מע״מ · הזמנה ${id}`;
-  $('#sheet').hidden = true; $('#ready').hidden = false;
+  $('#sheet').hidden = true; $('#ready').hidden = false; fileSent(false);
   readyFile = null; excelReady = makeOrderXlsx(o).then((f) => (readyFile = f)).catch(() => null); // ready for "also send the Excel file"
 }
 
@@ -525,19 +526,27 @@ function exitPhoneOrder() {
   location.replace(location.pathname);
 }
 
+// after the Excel is shared, "סיימתי" becomes the main button
+function fileSent(done) {
+  $('#step2').classList.toggle('done', done);
+  $('#shareBtn').className = done ? 'secondary' : 'primary';
+  $('#shareBtn').textContent = done ? '📎 לשלוח את הקובץ שוב' : '📎 שליחת קובץ האקסל ליהודה';
+  $('#doneBtn').className = done ? 'primary' : 'secondary';
+}
 async function onShare() {
   if (!lastOrder) return;
   const f = readyFile || await excelReady; if (!f) { toast('לא הצלחתי להכין את הקובץ'); return; }
-  const msg = `הזמנה ${lastOrder.id} מ-${lastOrder.c.biz}`;
+  const msg = `הזמנה ${lastOrder.id} מ-${lastOrder.c.biz} (קובץ אקסל)`;
   if (canShareFiles(f)) {
-    try { await navigator.share({ files: [f], text: msg }); }
-    catch (e) { if (e.name !== 'AbortError') toast('השיתוף לא הצליח'); }
+    try { await navigator.share({ files: [f], text: msg }); fileSent(true); }
+    catch (e) { if (e.name !== 'AbortError') toast('השיתוף לא הצליח. נסו שוב'); }
     return;
   }
+  fileSent(true);
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('הקובץ ירד. אפשר לצרף אותו בצ׳אט עם 📎');
+  toast('הקובץ ירד למחשב. בצ׳אט עם יהודה לוחצים 📎 ומצרפים אותו');
 }
 
 /* ---------- init ---------- */

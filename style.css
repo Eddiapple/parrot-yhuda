@@ -227,3 +227,9 @@ a.add.back{display:flex;align-items:center;justify-content:center;background:#ff
 .find .cats{padding-bottom:7px}.find .chip{padding:5px 13px}
 .to-top{flex:none;width:40px;height:40px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--navy);font-size:20px;font-weight:700}
 @media(max-width:600px){.howto{flex-wrap:nowrap;justify-content:space-between;gap:4px;padding:6px 8px;font-size:12px}.howto b{width:17px;height:17px;font-size:11px;margin-inline-end:3px}.howto button{margin:0;width:26px}}
+
+.ready-steps{list-style:none;margin:6px 0 14px;padding:0;width:100%;display:flex;flex-direction:column;gap:8px;text-align:start}
+.ready-steps li{display:flex;align-items:center;gap:10px;font-size:17px;line-height:1.4;background:#f4f7f5;border-radius:12px;padding:10px 12px}
+.ready-steps li>b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--wa);color:#fff;display:flex;align-items:center;justify-content:center}
+.ready-steps li.done>b{font-size:0}.ready-steps li.done>b::after{content:'✓';font-size:17px}
+.ready-hint{color:var(--mute);font-size:14px;margin:6px 0 4px}

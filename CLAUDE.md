@@ -37,7 +37,7 @@ fills in its details, and the order reaches Parrot Yhuda on WhatsApp (050-485855
 ## Order flow (2026-12-17, owner: "they press send and it reaches Yehuda")
 - WhatsApp can't let a website attach a file AND pick the contact. So "שליחת ההזמנה ל-Parrot Yhuda" opens wa.me straight
   to Yehuda's chat with the order text + a link `order.html#o=<base64url JSON>` (the order travels in the link, no server).
-  The customer only presses send. "לשלוח גם כקובץ אקסל" still shares the xlsx (prepared in the background).
+  Yehuda insists on getting the Excel FILE (owner 2026-12-31). wa.me cannot attach files, so after send the ready screen has 2 steps: 1 press send in WhatsApp (text+link, goes straight to Yehuda), 2 main green button "📎 שליחת קובץ האקסל ליהודה" (Web Share of the xlsx; the customer picks Yehuda; on a PC it downloads for 📎). After sharing, "סיימתי" becomes the main button.
 - order.html (Yehuda): order with photos/totals, ⬇ Excel, ✓ one-tap WhatsApp confirmation to the customer, call, print.
 - order.html also: tap a line = picked ✓, "חסר" = out of stock (saved per order on that device); "✓ קיבלנו" lists missing items, "🚚 יצאה" = shipped message.
 - Catalog: "💬 לשאול אותנו" (toolbar), "💬 שאלה על המוצר" (photo window), "לבקש מחיר" on price-on-request items; all open Yehuda's chat pre-filled.
