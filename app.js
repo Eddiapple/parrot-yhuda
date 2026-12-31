@@ -462,7 +462,7 @@ function orderText(c, id, link) {
     ...lines, '',
     `סה"כ לפני מע"מ: ${nis(t.sub)}`, `מע"מ ${Math.round(CONFIG.vat * 100)}%: ${nis(t.vat)}`,
     `*סה"כ כולל מע"מ: ${nis(t.total)}*`,
-    link ? `\n📋 ההזמנה עם תמונות + קובץ אקסל:\n${link}` : null,
+    link ? `\n📥 לחיצה כאן מורידה את קובץ האקסל של ההזמנה:\n${link}` : null,
   ].filter((x) => x !== null).join('\n');
 }
 
@@ -492,7 +492,7 @@ function onSend() {
   const gap = minGap(totals());
   if (gap) { err.textContent = `מינימום הזמנה ${nis(MIN)} לפני מע״מ. חסרים עוד ${nis(gap)}`; err.hidden = false; return; }
   const id = orderId(); const o = currentOrder(c, id);
-  lastOrder = { c, id, o, text: orderText(c, id, orderUrl(o)) };
+  lastOrder = { c, id, o, text: orderText(c, id, orderUrl(o) + '&x=1') };   // x=1: the link downloads the Excel for Yehuda
   window.open(waLink(lastOrder.text), '_blank');
   save('py_mine', [...new Set([...load('py_mine', []), ...Object.keys(cart)])]);
   save('py_last_order', { cart: { ...cart }, date: new Date().toLocaleDateString('he-IL') });
@@ -535,7 +535,14 @@ function fileSent(done) {
 }
 async function onShare() {
   if (!lastOrder) return;
-  const f = readyFile || await excelReady; if (!f) { toast('לא הצלחתי להכין את הקובץ'); return; }
+  let f = readyFile;
+  if (!f) {   // still being prepared: wait, but a share long after the tap is refused, so then ask for one more tap
+    const btn = $('#shareBtn'); btn.disabled = true; btn.textContent = 'מכין את הקובץ...';
+    const t0 = Date.now(); f = await excelReady; btn.disabled = false;
+    if (!f) { fileSent(false); toast('לא הצלחתי להכין את הקובץ'); return; }
+    if (Date.now() - t0 > 3000 && canShareFiles(f)) { btn.textContent = '📎 הקובץ מוכן, ללחוץ לשליחה'; return; }
+    fileSent(false);
+  }
   const msg = `הזמנה ${lastOrder.id} מ-${lastOrder.c.biz} (קובץ אקסל)`;
   if (canShareFiles(f)) {
     try { await navigator.share({ files: [f], text: msg }); fileSent(true); }

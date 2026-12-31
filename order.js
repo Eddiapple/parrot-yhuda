@@ -395,6 +395,12 @@ async function start() {
     window.print(); setTimeout(done, 1500);
   };
   $('#oMoreBtn').onclick = () => { const d = $('#oMoreBox'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  // link from the customer's WhatsApp message (&x=1): the Excel downloads by itself, once per order
+  if (/[#&]x=1/.test(location.hash)) {
+    history.replaceState(null, '', location.pathname + location.hash.replace(/&x=1/, ''));
+    const k = 'py_xl_' + o.id;
+    if (!localStorage.getItem(k)) { try { localStorage.setItem(k, '1'); } catch {} $('#oExcel').click(); }
+  }
 }
 window.addEventListener('hashchange', () => { if (!/o=/.test(location.hash)) start(); });
 start();
